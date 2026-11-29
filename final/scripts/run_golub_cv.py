@@ -21,7 +21,6 @@ import json
 import sys
 import time
 import warnings
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -32,15 +31,9 @@ from leukemia.config import SEED  # noqa: E402
 from leukemia.data import load_golub  # noqa: E402
 from leukemia_final.evaluation import (METRICS, classification_metrics, decision_score,  # noqa: E402
                                  nested_cv, pairwise, summarise)
+from leukemia_final.lock import log_unlock  # noqa: E402
 from leukemia_final.models import METHODS, make_search  # noqa: E402
-from leukemia_final.paths import LOCK_LOG, RESULTS  # noqa: E402
-
-
-def log_unlock(mode: str, methods: list[str]) -> None:
-    log = json.loads(LOCK_LOG.read_text()) if LOCK_LOG.exists() else []
-    log.append({"time": datetime.now().isoformat(timespec="seconds"), "dataset": "Golub 34",
-                "mode": mode, "methods": methods})
-    LOCK_LOG.write_text(json.dumps(log, indent=1))
+from leukemia_final.paths import RESULTS  # noqa: E402
 
 
 def run_nested(X, y, methods, out: Path) -> None:
@@ -101,8 +94,7 @@ def main() -> None:
     out = RESULTS / "golub_cv" / args.mode
     out.mkdir(parents=True, exist_ok=True)
     if args.mode != "dev38":
-        RESULTS.mkdir(parents=True, exist_ok=True)
-        log_unlock(args.mode, args.methods)
+        log_unlock("run_golub_cv.py", args.mode, args.methods)
     print(f"[cv] mode {args.mode}, methods {args.methods}", flush=True)
     if args.mode == "split":
         run_split(ds, args.methods, out)

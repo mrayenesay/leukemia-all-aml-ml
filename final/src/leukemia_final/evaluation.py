@@ -46,26 +46,35 @@ def classification_metrics(y, pred, score) -> dict:
 
 
 def nested_cv(X: pd.DataFrame, y: pd.Series, method: Method, seeds=CV_SEEDS, n_outer: int = 5,
-              n_inner: int = 5, n_jobs: int = -1, cohort: str = "golub"):
-    """Return (one row per outer fold, one row per out-of-fold prediction)."""
+              n_inner: int = 5, n_jobs: int = -1, cohort: str = "golub", search_fn=None,
+              tag: str | None = None):
+    """Return (one row per outer fold, one row per out-of-fold prediction).
+
+    ``search_fn(seed)`` builds the inner search; by default the registered
+    search of ``method``. ``tag`` replaces the method key in the output.
+    """
     Xa, ya, ids = X.to_numpy(dtype=float), y.to_numpy(), X.index.to_numpy()
+    name = tag or method.key
+    if search_fn is None:
+        def search_fn(seed):
+            return make_search(method, seed, n_inner, n_jobs, cohort)
     folds, oof = [], []
     for seed in seeds:
         outer = StratifiedKFold(n_outer, shuffle=True, random_state=seed)
         for f, (tr, te) in enumerate(outer.split(Xa, ya)):
-            search = make_search(method, seed, n_inner, n_jobs, cohort)
+            search = search_fn(seed)
             t0 = time.perf_counter()
             search.fit(Xa[tr], ya[tr])
             fit_s = time.perf_counter() - t0
             best = search.best_estimator_
             pred, score = best.predict(Xa[te]), decision_score(best, Xa[te])
-            folds.append({"method": method.key, "seed": seed, "fold": f,
+            folds.append({"method": name, "seed": seed, "fold": f,
                           "n_train": len(tr), "n_test": len(te),
                           **classification_metrics(ya[te], pred, score),
                           "inner_balanced_accuracy": search.best_score_,
                           "search_seconds": fit_s,
                           "best_params": json.dumps(search.best_params_, default=float)})
-            oof += [{"method": method.key, "seed": seed, "fold": f, "sample": i, "y": int(t),
+            oof += [{"method": name, "seed": seed, "fold": f, "sample": i, "y": int(t),
                      "pred": int(p), "score": float(s)}
                     for i, t, p, s in zip(ids[te], ya[te], pred, score)]
     return pd.DataFrame(folds), pd.DataFrame(oof)
