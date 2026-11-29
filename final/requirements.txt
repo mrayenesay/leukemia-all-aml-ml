@@ -1,0 +1,3 @@
+# Final phase: everything in ../requirements.txt plus the packages below.
+#   pip install -r requirements.txt -r final/requirements.txt
+optuna==5.1.0          # Bayesian (TPE) hyperparameter search, guide 6.4
