@@ -12,18 +12,32 @@ From the repository root, after `python scripts/download_data.py`:
 ```bash
 python final/scripts/run_golub_cv.py                     # nested CV on the 38 Golub training samples
 python final/scripts/run_golub_cv.py --methods enlr svm  # a subset of methods
+python final/scripts/run_leakage.py                      # leakage demonstration (200 permutations)
+python final/scripts/run_search_comparison.py            # grid vs random vs TPE
+python final/scripts/run_ablation.py                     # k curve, preprocessing, sensitivity
+python final/scripts/make_final_figures.py               # figures from final/results
 ```
+
+Extra dependency for the TPE search: `pip install -r final/requirements.txt`.
+The frozen choices and the locked-test plan are in [PROTOCOL.md](PROTOCOL.md).
 
 ## Layout
 
 ```
 final/
   src/leukemia_final/
-    models.py        pipelines and the search spaces registered in the interim report (DT, EN-LR, SVM, RF)
+    models.py        pipelines; frozen and interim (registered) search spaces (DT, EN-LR, SVM, RF)
     evaluation.py    nested CV, metrics, corrected resampled t (Nadeau and Bengio, 2003), Holm
+    search.py        random and Optuna TPE versions of the searches
+    lock.py          access to the 34 locked Golub samples (logged)
     paths.py         output folders under final/results/
   scripts/
-    run_golub_cv.py  Golub: dev38 / all72 nested CV and the fixed 38/34 split
+    run_golub_cv.py           Golub: dev38 / all72 nested CV and the fixed 38/34 split
+    run_leakage.py            proper vs leaky protocols, real and permuted labels
+    run_search_comparison.py  grid vs random vs TPE inner search
+    run_ablation.py           k curve, preprocessing variants, hyperparameter sensitivity
+    make_final_figures.py     figures for the paper
+  PROTOCOL.md        decisions frozen before the locked test data are opened
   results/           generated outputs
 ```
 
