@@ -184,7 +184,8 @@ What the run shows (descriptive; the paired bootstrap tests are in
   Andersson → MILE from 0.96 to 0.64; the share of samples called AML stays
   at 0.02–0.25 whatever π is (EN-LR). Andersson has π = 0.19, so its z-scored model
   carries that class mix into the target. From Golub (π = 0.35) and MILE
-  (π = 0.42) the curves peak at π = 0.3–0.4. The failure from Andersson is
+  (π = 0.42) the z-score curves peak at π = 0.3–0.5, near the source's own
+  share. The failure from Andersson is
   therefore mostly the class mix, not the platform: at π = 0.1–0.2 the same
   EN-LR and RF models reach 0.70–0.96.
 - **Calibration** is poor everywhere outside the z-score between Golub and
@@ -195,12 +196,45 @@ What the run shows (descriptive; the paired bootstrap tests are in
   than B-lineage ALL (e.g. Golub → MILE z-score EN-LR 9.8% vs 2.8%; MILE →
   Andersson 18% vs 3%, 11 T-ALL).
 
+## Bonus models B1 and B2 (added 2026-12-04, before any bonus model was fitted)
+
+Same front of the pipeline as the four main methods (cohort steps, median
+imputation, z-scoring on the training fold), the same outer folds and seeds,
+the same inner 5-fold search scored by balanced accuracy, AML positive.
+Each bonus model is compared with EN-LR and SVM on the shared outer folds
+(corrected resampled t, Holm over the bonus comparisons only, so the main
+results do not change).
+
+- **B1a, MLP.** `MLPClassifier` (ReLU, Adam, learning rate 1e-3, at most 2000
+  epochs, no early stopping: a validation split of 30 samples is too small),
+  trained with balanced sample weights, on the SelectKBest genes. Random
+  search with 20 draws over hidden layers (64), (256), (256, 64); L2 penalty
+  alpha 1e-4, 1e-2, 1, 10; and the frozen k grid.
+- **B1b, autoencoder + logistic regression.** A PyTorch autoencoder fitted on
+  the training fold's expression values only (no labels): input → 256 → d →
+  256 → input, ReLU, mean squared error, Adam (learning rate 1e-3, weight
+  decay 1e-4), 300 full-batch epochs, fixed seed, one thread per worker. Its
+  d-dimensional code goes to an L2 logistic regression with balanced class
+  weights. It replaces SelectKBest (the code is the feature reduction). Grid
+  search over d 8, 32 and C 0.01, 1, 100 (6 candidates).
+- **B2, TabPFN.** A pretrained tabular foundation model used as it is: no
+  fine-tuning and no search over its own settings. The inner search chooses
+  only k from 50, 100, 200, 500, because the model takes at most 500 features.
+  The package version, the weights and the device are written here when it is
+  installed, before the first fit.
+
+Order of runs, each once: Golub dev38; then Golub split and all72 (logged in
+`results/locked_test_log.json`; the 34 samples were already opened for the
+main methods on 2026-12-03, which the paper says); Andersson 5×5 and MILE
+1×5; transfer with the cohort z-score only (the representation that works).
+Nothing in this entry is changed after the dev38 run. Whether a bonus model
+joins the week-6 locked external sets is decided in that entry.
+
 ## Not yet frozen
 
 - The locked external sets GSE13164 and TARGET (week 6): which source models
   are applied and on which genes.
-- Bonus models (MLP/autoencoder, TabPFN) get their own entry here before they
-  are evaluated.
+- The TabPFN version, weights and device (see the bonus entry above).
 
 ## Locked Golub runs (done 2026-12-03)
 
