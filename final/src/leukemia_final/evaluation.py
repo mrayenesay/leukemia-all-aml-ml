@@ -8,6 +8,7 @@ only. Positive class is AML (label 1), as fixed in ``config.LABELS``.
 from __future__ import annotations
 
 import json
+import tempfile
 import time
 
 import numpy as np
@@ -21,6 +22,11 @@ from leukemia.config import CV_SEEDS
 from .models import Method, make_search
 
 METRICS = ["accuracy", "balanced_accuracy", "precision", "recall", "specificity", "f1", "roc_auc"]
+
+
+def _param_to_json(v):
+    """numpy numbers as floats; estimators fixed in the grid (e.g. KNNImputer) by their repr."""
+    return float(v) if isinstance(v, (int, float, np.number)) else repr(v)
 
 
 def decision_score(model, X) -> np.ndarray:
@@ -47,24 +53,34 @@ def classification_metrics(y, pred, score) -> dict:
 
 def nested_cv(X: pd.DataFrame, y: pd.Series, method: Method, seeds=CV_SEEDS, n_outer: int = 5,
               n_inner: int = 5, n_jobs: int = -1, cohort: str = "golub", search_fn=None,
-              tag: str | None = None):
+              tag: str | None = None, cache: bool = False):
     """Return (one row per outer fold, one row per out-of-fold prediction).
 
     ``search_fn(seed)`` builds the inner search; by default the registered
     search of ``method``. ``tag`` replaces the method key in the output.
+    ``cache=True`` caches the pipeline transformers within each outer fold
+    (``search_fn`` must then accept ``memory=``); the cache is deleted after
+    the fold. Results are the same, only faster when a step such as k-NN
+    imputation is expensive and shared by all candidates.
     """
     Xa, ya, ids = X.to_numpy(dtype=float), y.to_numpy(), X.index.to_numpy()
     name = tag or method.key
     if search_fn is None:
-        def search_fn(seed):
-            return make_search(method, seed, n_inner, n_jobs, cohort)
+        def search_fn(seed, memory=None):
+            return make_search(method, seed, n_inner, n_jobs, cohort, memory=memory)
     folds, oof = [], []
     for seed in seeds:
         outer = StratifiedKFold(n_outer, shuffle=True, random_state=seed)
         for f, (tr, te) in enumerate(outer.split(Xa, ya)):
-            search = search_fn(seed)
             t0 = time.perf_counter()
-            search.fit(Xa[tr], ya[tr])
+            if cache:
+                with tempfile.TemporaryDirectory(prefix="leuk_cache_") as tmp:
+                    search = search_fn(seed, memory=tmp)
+                    search.fit(Xa[tr], ya[tr])
+                    search.best_estimator_.set_params(memory=None)
+            else:
+                search = search_fn(seed)
+                search.fit(Xa[tr], ya[tr])
             fit_s = time.perf_counter() - t0
             best = search.best_estimator_
             pred, score = best.predict(Xa[te]), decision_score(best, Xa[te])
@@ -73,7 +89,7 @@ def nested_cv(X: pd.DataFrame, y: pd.Series, method: Method, seeds=CV_SEEDS, n_o
                           **classification_metrics(ya[te], pred, score),
                           "inner_balanced_accuracy": search.best_score_,
                           "search_seconds": fit_s,
-                          "best_params": json.dumps(search.best_params_, default=float)})
+                          "best_params": json.dumps(search.best_params_, default=_param_to_json)})
             oof += [{"method": name, "seed": seed, "fold": f, "sample": i, "y": int(t),
                      "pred": int(p), "score": float(s)}
                     for i, t, p, s in zip(ids[te], ya[te], pred, score)]
@@ -139,3 +155,46 @@ def pairwise(folds: pd.DataFrame, metric: str = "balanced_accuracy",
     out["p_holm"] = holm(out["p"].tolist())
     out.insert(2, "metric", metric)
     return out
+
+
+def run_and_save(X: pd.DataFrame, y: pd.Series, methods: list[str], out, seeds=CV_SEEDS,
+                 cohort: str = "golub", extra_params: dict | None = None,
+                 cache: bool = False) -> pd.DataFrame:
+    """Nested CV for each method; writes folds, out-of-fold predictions, the
+    summary with corrected CIs and the Holm-adjusted pairwise tests to ``out``.
+
+    ``extra_params`` are fixed pipeline parameters added to every candidate of
+    the search, e.g. ``{"impute": KNNImputer()}`` to swap a step.
+    """
+    from .models import METHODS
+    folds, oof = [], []
+    for key in methods:
+        m = METHODS[key]
+        search_fn = _fixed_params_search(m, cohort, extra_params) if extra_params else None
+        t0 = time.perf_counter()
+        f, o = nested_cv(X, y, m, seeds=seeds, cohort=cohort, search_fn=search_fn, cache=cache)
+        folds.append(f)
+        oof.append(o)
+        print(f"[cv] {key:5s} BA {f['balanced_accuracy'].mean():.3f} "
+              f"AUC {f['roc_auc'].mean():.3f}  ({time.perf_counter() - t0:.0f}s)", flush=True)
+        pd.concat(folds).to_csv(out / "folds.csv", index=False)  # keep partial results
+        pd.concat(oof).to_csv(out / "oof_predictions.csv", index=False)
+    folds = pd.concat(folds)
+    summary = summarise(folds)
+    summary.to_csv(out / "summary.csv", index=False)
+    if len(methods) > 1:
+        pairwise(folds).to_csv(out / "pairwise_balanced_accuracy.csv", index=False)
+    wide = summary.pivot(index="method", columns="metric", values="mean")[METRICS]
+    print(wide.loc[methods].round(3).to_string())
+    return folds
+
+
+def _fixed_params_search(method: Method, cohort: str, params: dict):
+    """Search factory for ``method`` with ``params`` fixed in every candidate."""
+    fixed = {p: [v] for p, v in params.items()}
+    space = [{**s, **fixed} for s in method.space] if isinstance(method.space, list) \
+        else {**method.space, **fixed}
+
+    def search_fn(seed, memory=None):
+        return make_search(method, seed, cohort=cohort, space=space, memory=memory)
+    return search_fn

@@ -15,6 +15,10 @@ python final/scripts/run_golub_cv.py --methods enlr svm  # a subset of methods
 python final/scripts/run_leakage.py                      # leakage demonstration (200 permutations)
 python final/scripts/run_search_comparison.py            # grid vs random vs TPE
 python final/scripts/run_ablation.py                     # k curve, preprocessing, sensitivity
+python final/scripts/run_cohort_cv.py --cohort andersson # nested CV within Andersson (5x5)
+python final/scripts/run_cohort_cv.py --cohort mile --repeats 1  # within MILE (1x5)
+python final/scripts/run_cohort_cv.py --cohort andersson --imputer knn --methods enlr svm --cache
+                                                         # k-NN imputation ablation
 python final/scripts/make_final_figures.py               # figures from final/results
 ```
 
@@ -28,11 +32,13 @@ final/
   src/leukemia_final/
     models.py        pipelines; frozen and interim (registered) search spaces (DT, EN-LR, SVM, RF)
     evaluation.py    nested CV, metrics, corrected resampled t (Nadeau and Bengio, 2003), Holm
+    preprocessing.py NaN-aware variance filter for MILE and Andersson
     search.py        random and Optuna TPE versions of the searches
     lock.py          access to the 34 locked Golub samples (logged)
     paths.py         output folders under final/results/
   scripts/
     run_golub_cv.py           Golub: dev38 / all72 nested CV and the fixed 38/34 split
+    run_cohort_cv.py          MILE and Andersson: within-cohort nested CV
     run_leakage.py            proper vs leaky protocols, real and permuted labels
     run_search_comparison.py  grid vs random vs TPE inner search
     run_ablation.py           k curve, preprocessing variants, hyperparameter sensitivity

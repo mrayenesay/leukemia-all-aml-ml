@@ -72,14 +72,88 @@ afterwards. A known risk: the 34 test samples come partly from peripheral
 blood and from other centres, so the model may do worse on them than in the
 38-sample CV. That outcome is reported as it is.
 
+## MILE and Andersson (added 2026-12-03, before any model was fitted on them)
+
+Within-cohort nested CV (`run_cohort_cv.py`) with the same methods, frozen
+grids, metrics and outer-fold seeds as Golub. Neither cohort has a locked part;
+the locked external sets are MILE stage 2 (GSE13164) and TARGET, which are used
+only to test models trained elsewhere.
+
+- **Preprocessing.** Both cohorts are already on a log scale, so the Golub
+  clip / fold-change / log2 steps do not apply. Instead the 5,000 most variable
+  features of each training fold are kept (label-free, NaN-aware: MILE has 45
+  probe sets empty in every array, which are never kept), then the remaining
+  gaps are imputed with the training-fold median, z-scored, and SelectKBest
+  picks k as on Golub. "all" therefore means these 5,000 features (Golub keeps
+  about 3,300 after its filter). Reason: cost. Without the filter one EN-LR fit
+  on all 21,370 Andersson features takes 2–4 min, which makes the frozen grid
+  infeasible; with it, about 40 s at the largest k.
+- **Outer repetitions.** Andersson (121 samples, 23 AML): 5 seeds × 5 folds,
+  as on Golub. MILE (1,292 samples, 542 AML): 1 seed × 5 folds, i.e. about
+  258 test samples per fold. The larger test folds give a small standard
+  error, and five repetitions would take days of computing.
+- **Imputation.** Median imputation is the primary choice; k-NN imputation
+  (k = 5) is compared on Andersson as an ablation, as planned in the interim
+  report.
+
 ## Not yet frozen
 
-- MILE (GSE13159) and Andersson (GSE7186): their preprocessing (log scale,
-  imputation choice) is decided in week 3 on their own training data. k values
-  larger than the genes left after filtering are dropped from the grid for that
-  cohort, decided before any of its test results are seen.
+- Transfer between cohorts (week 4) and the locked external sets GSE13164
+  and TARGET (week 6).
 - Bonus models (MLP/autoencoder, TabPFN) get their own entry here before they
   are evaluated.
+
+## Locked Golub runs (done 2026-12-03)
+
+Both runs were made once, as listed above, with no change to code or grids in
+between (`results/locked_test_log.json`).
+
+| Method | 38/34 split: BA / AUC (errors of 34) | all72 nested CV: BA / AUC |
+|---|---|---|
+| DT | 0.914 / 0.914 (3) | 0.875 / 0.878 |
+| EN-LR | 0.964 / 0.996 (1) | 0.963 / 0.995 |
+| SVM | 0.964 / 0.996 (1) | 0.969 / 0.995 |
+| RF | 0.939 / 0.993 (2) | 0.969 / 1.000 |
+
+## Andersson within-cohort results (2026-12-04)
+
+`results/cohort_cv/andersson/`, 5 seeds × 5 folds, median imputation:
+
+| Method | BA [95% CI] | AUC | Recall (AML) | Specificity |
+|---|---|---|---|---|
+| DT | 0.867 [0.79–0.94] | 0.869 | 0.784 | 0.949 |
+| EN-LR | 0.982 [0.94–1.00] | 1.000 | 0.984 | 0.980 |
+| SVM | 0.977 [0.93–1.00] | 0.999 | 0.976 | 0.978 |
+| RF | 0.953 [0.86–1.00] | 0.999 | 0.914 | 0.992 |
+
+DT is worse than EN-LR (Holm p = 0.003) and SVM (p = 0.02); no other pair
+differs. RF ranks AML correctly (AUC 0.999) but misses AML more often at the
+default 0.5 threshold. Repeated errors fall on two ETV6/RUNX1 B-ALL samples
+(GSM172793, GSM172776) and one T-ALL (GSM172749).
+
+k-NN imputation (k = 5, `results/cohort_cv/andersson_knn/`, same folds) does
+not help: EN-LR 0.969 vs 0.982 with the median (corrected paired t, p = 0.46),
+SVM 0.973 vs 0.977 (p = 0.88); AUC 0.998–0.999 either way. The median stays
+the primary choice. (The run used `--cache`; once, two workers read the same
+cache file at the same moment and joblib recomputed that step, which does not
+change the result.)
+
+## MILE within-cohort results (2026-12-04)
+
+`results/cohort_cv/mile/`, 1 seed × 5 folds (about 258 test samples per fold):
+
+| Method | BA [95% CI] | AUC |
+|---|---|---|
+| DT | 0.967 [0.93–1.00] | 0.972 |
+| EN-LR | 0.985 [0.98–0.99] | 0.998 |
+| SVM | 0.985 [0.97–1.00] | 0.999 |
+| RF | 0.980 [0.96–1.00] | 0.997 |
+
+No pairwise difference is significant (Holm p = 1; with five folds the test
+has little power). Errors concentrate in a few subtypes: mature B-ALL with
+t(8;14) (2–4 of 13 missed by every method), T-ALL (4–10 of 174) and AML with
+normal karyotype (7–14 of 351); t(12;21), t(1;19), t(15;17), t(8;21) and
+inv(16) are never missed. Eight samples are missed by all four methods.
 
 ## Changes after freezing
 

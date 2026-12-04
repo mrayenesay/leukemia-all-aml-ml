@@ -1,0 +1,26 @@
+[
+ {
+  "time": "2026-12-03T19:44:09",
+  "dataset": "Golub 34",
+  "script": "run_golub_cv.py",
+  "mode": "split",
+  "detail": [
+   "dt",
+   "enlr",
+   "svm",
+   "rf"
+  ]
+ },
+ {
+  "time": "2026-12-03T19:46:50",
+  "dataset": "Golub 34",
+  "script": "run_golub_cv.py",
+  "mode": "all72",
+  "detail": [
+   "dt",
+   "enlr",
+   "svm",
+   "rf"
+  ]
+ }
+]

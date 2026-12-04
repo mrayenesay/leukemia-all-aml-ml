@@ -19,7 +19,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 import warnings
 from pathlib import Path
 
@@ -30,30 +29,10 @@ import leukemia_final  # noqa: E402,F401  (makes the interim package importable)
 from leukemia.config import SEED  # noqa: E402
 from leukemia.data import load_golub  # noqa: E402
 from leukemia_final.evaluation import (METRICS, classification_metrics, decision_score,  # noqa: E402
-                                 nested_cv, pairwise, summarise)
+                                       run_and_save)
 from leukemia_final.lock import log_unlock  # noqa: E402
 from leukemia_final.models import METHODS, make_search  # noqa: E402
 from leukemia_final.paths import RESULTS  # noqa: E402
-
-
-def run_nested(X, y, methods, out: Path) -> None:
-    folds, oof = [], []
-    for key in methods:
-        t0 = time.perf_counter()
-        f, o = nested_cv(X, y, METHODS[key])
-        folds.append(f)
-        oof.append(o)
-        print(f"[cv] {key:5s} BA {f['balanced_accuracy'].mean():.3f} "
-              f"AUC {f['roc_auc'].mean():.3f}  ({time.perf_counter() - t0:.0f}s)", flush=True)
-    folds, oof = pd.concat(folds), pd.concat(oof)
-    folds.to_csv(out / "folds.csv", index=False)
-    oof.to_csv(out / "oof_predictions.csv", index=False)
-    summary = summarise(folds)
-    summary.to_csv(out / "summary.csv", index=False)
-    if len(methods) > 1:
-        pairwise(folds).to_csv(out / "pairwise_balanced_accuracy.csv", index=False)
-    wide = summary.pivot(index="method", columns="metric", values="mean")[METRICS]
-    print(wide.loc[methods].round(3).to_string())
 
 
 def run_split(ds, methods, out: Path) -> None:
@@ -100,7 +79,7 @@ def main() -> None:
         run_split(ds, args.methods, out)
         return
     keep = ds.meta["split"] == "train" if args.mode == "dev38" else slice(None)
-    run_nested(ds.X[keep], ds.y[keep], args.methods, out)
+    run_and_save(ds.X[keep], ds.y[keep], args.methods, out)
     print(f"[cv] wrote {out.relative_to(RESULTS.parents[1])}")
 
 

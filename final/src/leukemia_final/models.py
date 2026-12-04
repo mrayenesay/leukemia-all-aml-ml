@@ -33,6 +33,8 @@ from sklearn.tree import DecisionTreeClassifier
 from leukemia.config import SEED
 from leukemia.preprocessing import Clipper, FoldChangeFilter, Log2
 
+from .preprocessing import TopVariance
+
 # registered in the interim report (Appendix B)
 K_GRID_INTERIM = [10, 20, 50, 100, 200, 500]
 C_SVM_INTERIM = list(np.logspace(-3, 3, 7))
@@ -47,21 +49,35 @@ C_LR = [1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0]
 GAMMA_SVM = list(np.logspace(-5, -1, 5))
 
 
+N_VARIABLE = 5000  # label-free prefilter for MILE (54,675 probe sets) and Andersson (21,370)
+
+
 def cohort_steps(cohort: str) -> list:
-    """Stateless (clip, log2) and training-fold (fold-change filter) steps that
-    depend on the measurement scale of the cohort."""
-    if cohort == "golub":  # Hu6800 MAS signal, linear scale
-        return [("clip", Clipper()), ("fold", FoldChangeFilter()), ("log2", Log2())]
-    raise ValueError(f"no preprocessing defined yet for cohort {cohort!r}")
+    """Steps that depend on the measurement scale of the cohort, up to and
+    including imputation. All are fitted on the training fold only.
+
+    golub      Hu6800 MAS signal, linear scale: clip, fold-change filter, log2
+               (leaves about 3,300 genes)
+    mile       HG-U133 Plus 2.0, already log scale (range-scaled to [0, 1])
+    andersson  two-colour cDNA log2 ratios, 7 % of the values missing
+    For MILE and Andersson the N_VARIABLE most variable features of the training
+    fold are kept (label-free; it bounds the cost of the searches and keeps
+    "all genes" on a similar scale to Golub), then the gaps are imputed.
+    """
+    impute = ("impute", SimpleImputer(strategy="median"))
+    if cohort == "golub":
+        return [("clip", Clipper()), ("fold", FoldChangeFilter()), ("log2", Log2()), impute]
+    if cohort in ("mile", "andersson"):
+        return [("var", TopVariance(N_VARIABLE)), impute]
+    raise ValueError(f"no preprocessing defined for cohort {cohort!r}")
 
 
-def build_pipeline(clf, cohort: str = "golub") -> Pipeline:
+def build_pipeline(clf, cohort: str = "golub", memory=None) -> Pipeline:
     return Pipeline(cohort_steps(cohort) + [
-        ("impute", SimpleImputer(strategy="median")),
         ("scale", StandardScaler()),
         ("select", SelectKBest(f_classif, k=K_GRID[0])),
         ("clf", clf),
-    ])
+    ], memory=memory)
 
 
 @dataclass(frozen=True)
@@ -107,14 +123,15 @@ METHODS: dict[str, Method] = {m.key: m for m in [
 
 
 def make_search(method: Method, seed: int, n_inner: int = 5, n_jobs: int = -1,
-                cohort: str = "golub", space: dict | list | None = None):
+                cohort: str = "golub", space: dict | list | None = None, memory=None):
     """Inner-loop hyperparameter search for one outer training fold
-    (``space`` overrides the method's frozen space)."""
+    (``space`` overrides the method's frozen space; ``memory`` caches the
+    pipeline's transformers, which changes speed only)."""
     space = method.space if space is None else space
     inner = StratifiedKFold(n_inner, shuffle=True, random_state=seed)
     common = dict(scoring="balanced_accuracy", cv=inner, n_jobs=n_jobs, refit=True,
                   error_score="raise")
-    pipe = build_pipeline(method.make(), cohort)
+    pipe = build_pipeline(method.make(), cohort, memory=memory)
     if method.search == "random":
         return RandomizedSearchCV(pipe, space, n_iter=method.n_iter, random_state=seed,
                                   **common)
