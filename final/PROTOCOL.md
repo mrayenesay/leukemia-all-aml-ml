@@ -96,10 +96,109 @@ only to test models trained elsewhere.
   (k = 5) is compared on Andersson as an ablation, as planned in the interim
   report.
 
+## Transfer between cohorts (added 2026-12-04, before any transfer model was fitted)
+
+`run_transfer.py`. Answers K3 (fixed transfer vs label-free adaptation vs
+within-sample rank) and K4 (how much of the threshold shift comes from the
+target's class mix) of the interim plan. The interim pilot (one fixed
+logistic regression, 100 genes, Golub 38) only motivated this design; its
+numbers are not reused.
+
+- **Cohorts and directions.** Golub (all 72; its locked phase is finished and
+  no Golub model is chosen from this study), MILE (1,292) and Andersson (121):
+  all six train → test directions. The locked external sets (GSE13164,
+  TARGET) are not touched here (week 6).
+- **Features.** Probes collapsed to gene symbols (the probe with the highest
+  mean per gene, ambiguous probes dropped), Golub clipped and log2-transformed
+  first, then the genes common to all three cohorts.
+- **Representations** (each applied to the source and the target alike):
+  1. *fixed*: values as they are; imputation and z-scoring use source
+     statistics only, so a single new sample can be scored.
+  2. *cohort z-score*: every cohort is standardised gene-wise with its own
+     mean and SD. Label-free, but transductive: it needs the whole target set,
+     and its statistics depend on the target's class mix.
+  3. *rank*: within-sample percentile rank over the common genes; needs no
+     cohort statistics.
+  ComBat is not added as a fourth arm: without a class covariate it is a
+  shrunken version of the cohort z-score, and with one it needs target labels.
+- **Models.** The four methods with the frozen grids, tuned by the registered
+  inner 5-fold search (seed 42) on the whole source cohort, then applied once
+  to the target. Missing values are imputed with the source median; k = "all"
+  means all common genes. The decision threshold is the model's default (0.5
+  probability, or 0 for the SVM decision function) and is never tuned on the
+  target.
+- **Endpoints on the target.** Balanced accuracy (primary) and ROC-AUC with 95%
+  bootstrap CIs (2,000 resamples of the target samples), plus the other
+  metrics. For EN-LR and RF (which give probabilities): calibration intercept
+  and slope, O/E (observed over mean predicted AML rate) and the Brier score.
+  Representations are compared within a direction with a paired bootstrap of
+  the balanced-accuracy difference. Error rates are split into T-ALL and
+  B-lineage ALL where the target has lineage data (MILE, Andersson).
+- **Prevalence experiment (K4).** For each direction and representation the
+  trained model is applied to random subsets of the target with a fixed size
+  and AML share π ∈ {0.1, 0.2, 0.3, 0.4, 0.5, 0.6}, 200 subsets each (size:
+  the largest n for which every π can be drawn without replacement, at most
+  300). For the cohort z-score the target statistics are recomputed on each
+  subset. Balanced accuracy is insensitive to prevalence for a fixed scoring
+  rule, so a trend with π under the z-score but not under the fixed or rank
+  representation is the class-mix effect; what remains at the source's own π
+  is attributed to the platform.
+
+## Transfer results (2026-12-04)
+
+`results/transfer/`, run once as registered (4 h 19 min). 3,469 common genes.
+Balanced accuracy of EN-LR / RF (the other methods in `metrics.csv`):
+
+| Direction | fixed | cohort z-score | rank |
+|---|---|---|---|
+| Golub → MILE | 0.500 / 0.500 | 0.942 / 0.939 | 0.897 / 0.907 |
+| Golub → Andersson | 0.500 / 0.500 | 0.954 / 0.969 | 0.781 / 0.934 |
+| MILE → Golub | 0.500 / 0.500 | 0.979 / 1.000 | 0.745 / 0.920 |
+| MILE → Andersson | 0.969 / 0.837 | 0.974 / 0.963 | 0.959 / 0.990 |
+| Andersson → Golub | 0.500 / 0.500 | 0.620 / 0.600 | 0.500 / 0.500 |
+| Andersson → MILE | 0.500 / 0.500 | 0.782 / 0.744 | 0.500 / 0.500 |
+
+What the run shows (descriptive; the paired bootstrap tests are in
+`representation_tests.csv`, Holm-adjusted over all 72 comparisons):
+
+- **Fixed transfer fails in 5 of 6 directions**: one class is predicted for
+  every sample. For the linear models the ranking survives (AUC 0.97–1.00 at
+  BA 0.50, the AUC/threshold split); the tree models lose the ranking as well
+  (AUC 0.50, one Golub → Andersson RF 0.34), because their split points are
+  absolute values that the target never crosses.
+- **Cohort z-score** is better than fixed in all 18 significant comparisons and
+  rescues every direction between Golub and MILE (0.91–1.00 for EN-LR, SVM,
+  RF). From Andersson it stays low (0.56–0.80) although AUC is 0.97–0.99
+  for EN-LR, SVM and RF.
+  The source models for fixed and z-score are the same model (the pipeline
+  z-scores the source anyway); only the target statistics differ.
+- **Rank** helps RF but not the SVM (RBF or linear on ranks: BA 0.50 in every
+  direction) and fails completely from Andersson. Within-sample gene order is
+  not shared between platforms: the per-gene mean rank correlates 0.54
+  (Golub–MILE), 0.37 (MILE–Andersson) and 0.24 (Golub–Andersson), while the
+  ALL/AML differences correlate 0.45–0.67. Andersson measures log ratios
+  against a reference, so its within-sample order is a different quantity.
+- **Prevalence (K4).** Under fixed and rank the balanced accuracy is flat in
+  the target's AML share π, as it must be. Under the z-score it is not:
+  Andersson → Golub EN-LR falls from 0.90 (π = 0.1) to 0.51 (π = 0.6), and
+  Andersson → MILE from 0.96 to 0.64; the share of samples called AML stays
+  at 0.02–0.25 whatever π is (EN-LR). Andersson has π = 0.19, so its z-scored model
+  carries that class mix into the target. From Golub (π = 0.35) and MILE
+  (π = 0.42) the curves peak at π = 0.3–0.4. The failure from Andersson is
+  therefore mostly the class mix, not the platform: at π = 0.1–0.2 the same
+  EN-LR and RF models reach 0.70–0.96.
+- **Calibration** is poor everywhere outside the z-score between Golub and
+  MILE (EN-LR intercept 0.11 and −0.86, slope 0.63 and 1.51, O/E 1.01 and
+  0.92). Fixed transfer gives intercepts around −14 for EN-LR (probabilities
+  pushed to 0 or 1).
+- **Lineage.** Where transfer works, T-ALL is called AML 2–5 times more often
+  than B-lineage ALL (e.g. Golub → MILE z-score EN-LR 9.8% vs 2.8%; MILE →
+  Andersson 18% vs 3%, 11 T-ALL).
+
 ## Not yet frozen
 
-- Transfer between cohorts (week 4) and the locked external sets GSE13164
-  and TARGET (week 6).
+- The locked external sets GSE13164 and TARGET (week 6): which source models
+  are applied and on which genes.
 - Bonus models (MLP/autoencoder, TabPFN) get their own entry here before they
   are evaluated.
 

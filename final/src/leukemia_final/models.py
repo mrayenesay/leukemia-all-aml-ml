@@ -60,6 +60,8 @@ def cohort_steps(cohort: str) -> list:
                (leaves about 3,300 genes)
     mile       HG-U133 Plus 2.0, already log scale (range-scaled to [0, 1])
     andersson  two-colour cDNA log2 ratios, 7 % of the values missing
+    transfer   genes common to all cohorts, already put into one representation
+               (``transfer.represent``): only the source-fold median imputation
     For MILE and Andersson the N_VARIABLE most variable features of the training
     fold are kept (label-free; it bounds the cost of the searches and keeps
     "all genes" on a similar scale to Golub), then the gaps are imputed.
@@ -67,6 +69,8 @@ def cohort_steps(cohort: str) -> list:
     impute = ("impute", SimpleImputer(strategy="median"))
     if cohort == "golub":
         return [("clip", Clipper()), ("fold", FoldChangeFilter()), ("log2", Log2()), impute]
+    if cohort == "transfer":
+        return [impute]
     if cohort in ("mile", "andersson"):
         return [("var", TopVariance(N_VARIABLE)), impute]
     raise ValueError(f"no preprocessing defined for cohort {cohort!r}")

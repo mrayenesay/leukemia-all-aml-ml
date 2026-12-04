@@ -22,5 +22,26 @@
    "svm",
    "rf"
   ]
+ },
+ {
+  "time": "2026-12-04T01:25:01",
+  "dataset": "Golub 34",
+  "script": "run_transfer.py",
+  "mode": "all72",
+  "detail": "transfer study: Golub as source and target"
+ },
+ {
+  "time": "2026-12-04T11:44:17",
+  "dataset": "Golub 34",
+  "script": "run_transfer.py",
+  "mode": "all72",
+  "detail": "transfer study: Golub as source and target"
+ },
+ {
+  "time": "2026-12-04T16:04:40",
+  "dataset": "Golub 34",
+  "script": "ad-hoc analysis (session, 2026-12-04)",
+  "mode": "all72",
+  "detail": "per-gene within-sample rank statistics across cohorts after the transfer run; no model fitted (logged afterwards: the read itself ran with logging switched off by mistake)"
  }
 ]
