@@ -230,6 +230,26 @@ main methods on 2026-12-03, which the paper says); Andersson 5×5 and MILE
 Nothing in this entry is changed after the dev38 run. Whether a bonus model
 joins the week-6 locked external sets is decided in that entry.
 
+## Bonus B1 on dev38 (2026-12-05)
+
+`results/golub_cv/dev38_bonus/`, the same 25 outer folds as the main methods
+(checked on the out-of-fold sample sets), BA / AUC:
+
+| Method | BA [95% CI] | AUC |
+|---|---|---|
+| MLP | 0.942 [0.84–1.00] | 0.996 |
+| Autoencoder + LR | 0.940 [0.85–1.00] | 0.997 |
+| (EN-LR, main) | 0.937 [0.81–1.00] | 0.989 |
+| (SVM, main) | 0.953 [0.86–1.00] | 1.000 |
+
+Neither differs from EN-LR or SVM (|ΔBA| ≤ 0.013, Holm p = 1;
+`bonus_vs_main.csv`). What the searches chose: the MLP mostly one hidden
+layer of 64 units (14/25) with the two strongest L2 penalties (alpha 10 in
+14/25, 1 in 10/25); the autoencoder the 32-unit code (21/25) and C = 100
+(16/25). Both are edges of their grids. As registered, the grids are not
+changed because of this; the edge choices are reported. About 50 s per outer
+fold on the CPU for each model.
+
 ## Not yet frozen
 
 - The locked external sets GSE13164 and TARGET (week 6): which source models

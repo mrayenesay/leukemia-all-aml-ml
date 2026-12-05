@@ -76,10 +76,13 @@ def cohort_steps(cohort: str) -> list:
     raise ValueError(f"no preprocessing defined for cohort {cohort!r}")
 
 
-def build_pipeline(clf, cohort: str = "golub", memory=None) -> Pipeline:
+def build_pipeline(clf, cohort: str = "golub", memory=None, reducer=None) -> Pipeline:
+    """``reducer`` (a transformer) replaces SelectKBest as the feature reduction;
+    it becomes the step ``"code"`` (used by the autoencoder, bonus B1b)."""
+    reduce = ("select", SelectKBest(f_classif, k=K_GRID[0])) if reducer is None         else ("code", reducer)
     return Pipeline(cohort_steps(cohort) + [
         ("scale", StandardScaler()),
-        ("select", SelectKBest(f_classif, k=K_GRID[0])),
+        reduce,
         ("clf", clf),
     ], memory=memory)
 
@@ -92,6 +95,7 @@ class Method:
     space: dict | list
     search: str = "grid"        # "grid" or "random"
     n_iter: int | None = None   # for random search
+    reducer: Callable[[], object] | None = None  # replaces SelectKBest (see build_pipeline)
 
 
 def spaces(k_grid: list, c_svm: list, l1_ratio: list) -> dict:
@@ -135,7 +139,8 @@ def make_search(method: Method, seed: int, n_inner: int = 5, n_jobs: int = -1,
     inner = StratifiedKFold(n_inner, shuffle=True, random_state=seed)
     common = dict(scoring="balanced_accuracy", cv=inner, n_jobs=n_jobs, refit=True,
                   error_score="raise")
-    pipe = build_pipeline(method.make(), cohort, memory=memory)
+    pipe = build_pipeline(method.make(), cohort, memory=memory,
+                          reducer=None if method.reducer is None else method.reducer())
     if method.search == "random":
         return RandomizedSearchCV(pipe, space, n_iter=method.n_iter, random_state=seed,
                                   **common)

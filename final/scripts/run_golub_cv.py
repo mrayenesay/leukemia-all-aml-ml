@@ -13,6 +13,7 @@ split   tune on the 38 training samples, evaluate once on the 34 (guide 6.3a).
 
     python final/scripts/run_golub_cv.py                       # dev38, all methods
     python final/scripts/run_golub_cv.py --methods enlr svm    # subset
+    python final/scripts/run_golub_cv.py --methods mlp ae      # bonus models -> <mode>_bonus/
 """
 from __future__ import annotations
 
@@ -28,8 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import leukemia_final  # noqa: E402,F401  (makes the interim package importable)
 from leukemia.config import SEED  # noqa: E402
 from leukemia.data import load_golub  # noqa: E402
-from leukemia_final.evaluation import (METRICS, classification_metrics, decision_score,  # noqa: E402
-                                       run_and_save)
+from leukemia_final.bonus import ALL_METHODS, BONUS  # noqa: E402
+from leukemia_final.evaluation import (METRICS, _param_to_json, bonus_vs_main,  # noqa: E402
+                                       classification_metrics, decision_score, run_and_save)
 from leukemia_final.lock import log_unlock  # noqa: E402
 from leukemia_final.models import METHODS, make_search  # noqa: E402
 from leukemia_final.paths import RESULTS  # noqa: E402
@@ -41,13 +43,13 @@ def run_split(ds, methods, out: Path) -> None:
     Xte, yte = ds.X.to_numpy()[~tr], ds.y.to_numpy()[~tr]
     rows, preds = [], []
     for key in methods:
-        search = make_search(METHODS[key], SEED)
+        search = make_search(ALL_METHODS[key], SEED)
         search.fit(Xtr, ytr)
         best = search.best_estimator_
         pred, score = best.predict(Xte), decision_score(best, Xte)
         rows.append({"method": key, **classification_metrics(yte, pred, score),
                      "inner_balanced_accuracy": search.best_score_,
-                     "best_params": json.dumps(search.best_params_, default=float)})
+                     "best_params": json.dumps(search.best_params_, default=_param_to_json)})
         preds += [{"method": key, "sample": i, "y": int(t), "pred": int(p), "score": float(s)}
                   for i, t, p, s in zip(ds.X.index[~tr], yte, pred, score)]
     table = pd.DataFrame(rows)
@@ -59,7 +61,8 @@ def run_split(ds, methods, out: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mode", choices=["dev38", "all72", "split"], default="dev38")
-    ap.add_argument("--methods", nargs="+", choices=list(METHODS), default=list(METHODS))
+    ap.add_argument("--methods", nargs="+", choices=list(ALL_METHODS), default=list(METHODS),
+                    help="main methods, or bonus methods only (written to <mode>_bonus/)")
     ap.add_argument("--open-locked-test", action="store_true",
                     help="required for all72 and split (uses the 34 independent samples)")
     args = ap.parse_args()
@@ -69,8 +72,11 @@ def main() -> None:
     # saga warns when the strongest-penalty fits stop early; those candidates lose anyway
     warnings.filterwarnings("ignore", message=".*max_iter was reached.*")
 
+    bonus = [m in BONUS for m in args.methods]
+    if any(bonus) and not all(bonus):
+        ap.error("run the bonus methods separately from the main methods")
     ds = load_golub()
-    out = RESULTS / "golub_cv" / args.mode
+    out = RESULTS / "golub_cv" / (f"{args.mode}_bonus" if all(bonus) else args.mode)
     out.mkdir(parents=True, exist_ok=True)
     if args.mode != "dev38":
         log_unlock("run_golub_cv.py", args.mode, args.methods)
@@ -80,6 +86,11 @@ def main() -> None:
         return
     keep = ds.meta["split"] == "train" if args.mode == "dev38" else slice(None)
     run_and_save(ds.X[keep], ds.y[keep], args.methods, out)
+    main_dir = RESULTS / "golub_cv" / args.mode
+    if all(bonus) and (main_dir / "folds.csv").exists():
+        cmp = bonus_vs_main(main_dir, out)
+        cmp.to_csv(out / "bonus_vs_main.csv", index=False)
+        print(cmp.round(3).to_string(index=False))
     print(f"[cv] wrote {out.relative_to(RESULTS.parents[1])}")
 
 

@@ -20,6 +20,7 @@ python final/scripts/run_cohort_cv.py --cohort mile --repeats 1  # within MILE (
 python final/scripts/run_cohort_cv.py --cohort andersson --imputer knn --methods enlr svm --cache
                                                          # k-NN imputation ablation
 python final/scripts/run_transfer.py                     # transfer between cohorts (6 directions)
+python final/scripts/run_golub_cv.py --methods mlp ae     # bonus B1 (MLP, autoencoder) -> dev38_bonus/
 python final/scripts/make_final_figures.py               # figures from final/results
 ```
 
@@ -35,6 +36,7 @@ final/
     evaluation.py    nested CV, metrics, corrected resampled t (Nadeau and Bengio, 2003), Holm
     preprocessing.py NaN-aware variance filter for MILE and Andersson
     transfer.py      cross-cohort data, representations, calibration, bootstrap, prevalence subsets
+    bonus.py         bonus models: balanced MLP, autoencoder + logistic regression (B1)
     search.py        random and Optuna TPE versions of the searches
     lock.py          access to the 34 locked Golub samples (logged)
     paths.py         output folders under final/results/

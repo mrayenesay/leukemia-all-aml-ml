@@ -166,10 +166,10 @@ def run_and_save(X: pd.DataFrame, y: pd.Series, methods: list[str], out, seeds=C
     ``extra_params`` are fixed pipeline parameters added to every candidate of
     the search, e.g. ``{"impute": KNNImputer()}`` to swap a step.
     """
-    from .models import METHODS
+    from .bonus import ALL_METHODS
     folds, oof = [], []
     for key in methods:
-        m = METHODS[key]
+        m = ALL_METHODS[key]
         search_fn = _fixed_params_search(m, cohort, extra_params) if extra_params else None
         t0 = time.perf_counter()
         f, o = nested_cv(X, y, m, seeds=seeds, cohort=cohort, search_fn=search_fn, cache=cache)
@@ -198,3 +198,30 @@ def _fixed_params_search(method: Method, cohort: str, params: dict):
     def search_fn(seed, memory=None):
         return make_search(method, seed, cohort=cohort, space=space, memory=memory)
     return search_fn
+
+
+def bonus_vs_main(main_dir, bonus_dir, ref=("enlr", "svm"), metric: str = "balanced_accuracy",
+                  test_over_train: float = 0.25) -> pd.DataFrame:
+    """Each bonus method against the reference methods on the shared outer
+    folds (corrected resampled t, Holm over these comparisons only).
+
+    The two runs must have used the same outer folds; this is checked on the
+    out-of-fold sample sets.
+    """
+    from pathlib import Path
+    main_dir, bonus_dir = Path(main_dir), Path(bonus_dir)
+    fm, fb = pd.read_csv(main_dir / "folds.csv"), pd.read_csv(bonus_dir / "folds.csv")
+    om, ob = pd.read_csv(main_dir / "oof_predictions.csv"), pd.read_csv(bonus_dir / "oof_predictions.csv")
+
+    def fold_sets(o):
+        first = o[o.method == o.method.iloc[0]]
+        return {k: frozenset(g["sample"]) for k, g in first.groupby(["seed", "fold"])}
+    if fold_sets(om) != fold_sets(ob):
+        raise ValueError("the main and bonus runs do not share their outer folds")
+    wide = pd.concat([fm, fb]).pivot_table(index=["seed", "fold"], columns="method", values=metric)
+    rows = [{"a": b, "b": r, **corrected_paired_test(wide[b], wide[r], test_over_train)}
+            for b in dict.fromkeys(fb["method"]) for r in ref if r in wide]
+    out = pd.DataFrame(rows)
+    out["p_holm"] = holm(out["p"].tolist())
+    out.insert(2, "metric", metric)
+    return out
