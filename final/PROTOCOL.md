@@ -250,6 +250,29 @@ layer of 64 units (14/25) with the two strongest L2 penalties (alpha 10 in
 changed because of this; the edge choices are reported. About 50 s per outer
 fold on the CPU for each model.
 
+## Bonus B1 within Andersson and MILE (2026-12-05)
+
+`results/cohort_cv/{andersson,mile}_bonus/`, the same outer folds as the
+main methods (Andersson 5×5, MILE 1×5), BA [95% CI] / AUC:
+
+| Method | Andersson | MILE |
+|---|---|---|
+| MLP | 0.983 [0.95–1.00] / 0.999 | 0.986 [0.98–1.00] / 0.998 |
+| Autoencoder + LR | 0.977 [0.94–1.00] / 0.999 | 0.981 [0.98–0.99] / 0.997 |
+| (EN-LR, main) | 0.982 [0.94–1.00] / 1.000 | 0.985 [0.98–0.99] / 0.998 |
+| (SVM, main) | 0.977 [0.93–1.00] / 0.999 | 0.985 [0.97–1.00] / 0.999 |
+
+No bonus model differs from EN-LR or SVM (Holm p ≥ 0.73). In MILE the MLP
+misses 18 samples, the autoencoder 26, EN-LR and SVM 19 each; seven of the
+eight samples that all four main methods miss are also missed by the MLP,
+and five by every one of the six models. The MLP errors fall in the same
+subtypes as before (AML with normal karyotype 8, T-ALL 5, mature B-ALL
+t(8;14) 3); the autoencoder misses more T-ALL (9). Searches: on Andersson
+the MLP mostly chose two hidden layers (16/25) and few genes (k = 20 or 50
+in 14/25), the autoencoder the 8-unit code (17/25) with C = 0.01 or 1; on
+MILE the MLP chose k = 1000–2000. Time per outer fold: Andersson 1–2 min,
+MILE 4–6 min.
+
 ## Not yet frozen
 
 - The locked external sets GSE13164 and TARGET (week 6): which source models
