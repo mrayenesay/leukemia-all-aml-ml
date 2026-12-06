@@ -43,5 +43,25 @@
   "script": "ad-hoc analysis (session, 2026-12-04)",
   "mode": "all72",
   "detail": "per-gene within-sample rank statistics across cohorts after the transfer run; no model fitted (logged afterwards: the read itself ran with logging switched off by mistake)"
+ },
+ {
+  "time": "2026-12-05T22:53:27",
+  "dataset": "Golub 34",
+  "script": "run_golub_cv.py",
+  "mode": "split",
+  "detail": [
+   "mlp",
+   "ae"
+  ]
+ },
+ {
+  "time": "2026-12-05T22:56:21",
+  "dataset": "Golub 34",
+  "script": "run_golub_cv.py",
+  "mode": "all72",
+  "detail": [
+   "mlp",
+   "ae"
+  ]
  }
 ]

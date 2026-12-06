@@ -273,6 +273,24 @@ in 14/25), the autoencoder the 8-unit code (17/25) with C = 0.01 or 1; on
 MILE the MLP chose k = 1000–2000. Time per outer fold: Andersson 1–2 min,
 MILE 4–6 min.
 
+## Bonus B1 on the locked Golub samples (2026-12-05)
+
+Run once each, as registered, and logged in `results/locked_test_log.json`
+(the 34 samples had been opened for the main methods on 2026-12-03).
+
+- **Split** (`results/golub_cv/split_bonus/`, tuned on the 38, tested once on
+  the 34): the MLP classifies all 34 correctly (BA 1.000, AUC 1.000; k = 100,
+  one hidden layer of 64, alpha 0.01), including sample 66, the AML sample
+  that every main method missed. The autoencoder misses four AML samples
+  (54, 57, 60, 66) and no ALL (BA 0.857, AUC 0.971; 8-unit code, C = 0.01):
+  its ranking is good but the threshold is too high for these AML samples.
+  For comparison, EN-LR and SVM reach BA 0.964 (33/34), RF 0.939 and DT 0.914.
+  One test sample separates the MLP from EN-LR and SVM, so this is not
+  evidence that the MLP is better.
+- **All72** (`results/golub_cv/all72_bonus/`, 5×5 nested CV): MLP BA 0.963 /
+  AUC 0.994, autoencoder 0.955 / 0.986, against EN-LR 0.963 / 0.995 and SVM
+  0.969 / 0.995 from the main run; no difference (Holm p = 1).
+
 ## Not yet frozen
 
 - The locked external sets GSE13164 and TARGET (week 6): which source models
