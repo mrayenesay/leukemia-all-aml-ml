@@ -31,11 +31,13 @@ N_SUBSETS = 200
 MAX_SUBSET = 300
 
 
-def gene_level(cohort: str, script: str = "run_transfer.py"):
+GOLUB_DETAIL = "transfer study: Golub as source and target"
+
+
+def gene_level(cohort: str, script: str = "run_transfer.py", detail: str = GOLUB_DETAIL):
     """(X genes, y, lineage) for one cohort; lineage is "T", "B", "AML" or None."""
     if cohort == "golub":
-        ds, X, y = lock.golub("all72", open_locked=True, script=script,
-                              detail="transfer study: Golub as source and target")
+        ds, X, y = lock.golub("all72", open_locked=True, script=script, detail=detail)
         X = pd.DataFrame(np.log2(Clipper().fit_transform(X)), index=X.index, columns=X.columns)
         return collapse_to_genes(X, read_annot("GPL80")), y, None
     if cohort == "mile":
@@ -52,9 +54,10 @@ def gene_level(cohort: str, script: str = "run_transfer.py"):
     raise ValueError(cohort)
 
 
-def load_common(cohorts=COHORTS):
-    """Gene-level data of every cohort restricted to the genes common to all."""
-    data = {c: gene_level(c) for c in cohorts}
+def load_common(cohorts=COHORTS, detail: str = GOLUB_DETAIL):
+    """Gene-level data of every cohort restricted to the genes common to all
+    (``detail`` goes into the Golub lock log)."""
+    data = {c: gene_level(c, detail=detail) for c in cohorts}
     common = sorted(set.intersection(*(set(d[0].columns) for d in data.values())))
     return {c: (X[common], y, lin) for c, (X, y, lin) in data.items()}, common
 

@@ -6,10 +6,15 @@ with the frozen grids. See PROTOCOL.md, "Transfer between cohorts".
 
     python final/scripts/run_transfer.py
     python final/scripts/run_transfer.py --sources golub --methods enlr --n-subsets 20 --out <dir>
+    python final/scripts/run_transfer.py --methods mlp ae --representations zscore
+                                         # bonus B1 -> results/transfer_bonus/
 
 Writes to final/results/transfer/: metrics.csv (one row per direction,
 representation and method), predictions.csv, searches.csv (what the source
 search chose), representation_tests.csv (paired bootstrap) and prevalence.csv.
+Bonus methods are written to results/transfer_bonus/, with bonus_vs_main.csv:
+each bonus model against EN-LR and SVM on the same representation (paired
+bootstrap, Holm over these comparisons).
 """
 from __future__ import annotations
 
@@ -30,10 +35,11 @@ from leukemia.config import SEED  # noqa: E402
 from sklearn.metrics import balanced_accuracy_score, roc_auc_score  # noqa: E402
 from leukemia_final.evaluation import (_param_to_json, classification_metrics, decision_score,  # noqa: E402
                                        holm)
+from leukemia_final.bonus import ALL_METHODS, BONUS  # noqa: E402
 from leukemia_final.models import METHODS, make_search  # noqa: E402
 from leukemia_final.paths import RESULTS  # noqa: E402
 from leukemia_final.transfer import (COHORTS, N_SUBSETS, PROBABILISTIC, REPRESENTATIONS,  # noqa: E402
-                                     boot_ci, boot_indices, calibration, load_common,
+                                     GOLUB_DETAIL, boot_ci, boot_indices, calibration, load_common,
                                      paired_boot_diff, prevalence_subsets, represent, subset_size)
 
 
@@ -81,16 +87,24 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sources", nargs="+", choices=COHORTS, default=list(COHORTS))
     ap.add_argument("--representations", nargs="+", choices=REPRESENTATIONS, default=list(REPRESENTATIONS))
-    ap.add_argument("--methods", nargs="+", choices=list(METHODS), default=list(METHODS))
+    ap.add_argument("--methods", nargs="+", choices=list(ALL_METHODS), default=list(METHODS),
+                    help="main methods, or bonus methods only (default out: transfer_bonus/)")
     ap.add_argument("--n-subsets", type=int, default=N_SUBSETS, help="subsets per prevalence (0: skip)")
-    ap.add_argument("--out", type=Path, default=RESULTS / "transfer")
+    ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
+    bonus = [m in BONUS for m in args.methods]
+    if any(bonus) and not all(bonus):
+        ap.error("run the bonus methods separately from the main methods")
+    bonus = all(bonus)
+    if args.out is None:
+        args.out = RESULTS / ("transfer_bonus" if bonus else "transfer")
     warnings.filterwarnings("ignore", message=".*max_iter was reached.*")
     warnings.filterwarnings("ignore", message=r"Features \[", category=UserWarning)
     warnings.filterwarnings("ignore", message="invalid value encountered in divide")
     args.out.mkdir(parents=True, exist_ok=True)
 
-    data, common = load_common()
+    data, common = load_common(detail="transfer study, bonus models: Golub as source and target"
+                               if bonus else GOLUB_DETAIL)
     print(f"[transfer] {len(common)} common genes; " + ", ".join(
         f"{c}: {len(y)} ({int(y.sum())} AML)" for c, (_, y, _) in data.items()), flush=True)
     boots = {c: boot_indices(y.to_numpy()) for c, (_, y, _) in data.items()}
@@ -110,7 +124,7 @@ def main() -> None:
             Xs = represent(Xs_raw, rep).to_numpy()
             for key in args.methods:
                 t0 = time.perf_counter()
-                search = make_search(METHODS[key], SEED, cohort="transfer")
+                search = make_search(ALL_METHODS[key], SEED, cohort="transfer")
                 search.fit(Xs, ys.to_numpy())
                 model = search.best_estimator_
                 fit_s = time.perf_counter() - t0
@@ -127,7 +141,7 @@ def main() -> None:
                     row = {"train": src, "test": tgt, "representation": rep, "method": key,
                            "n_test": len(yt), **classification_metrics(yt, pred, score),
                            **boot_ci(yt, pred, score, boots[tgt]), **lineage_errors(lin, yt, pred)}
-                    prob = model.predict_proba(Xt)[:, 1] if key in PROBABILISTIC else None
+                    prob = model.predict_proba(Xt)[:, 1] if key in PROBABILISTIC or key in BONUS                         else None
                     if prob is not None:
                         row.update(calibration(yt, prob))
                     metrics.append(row)
@@ -160,6 +174,24 @@ def main() -> None:
         T = pd.DataFrame(tests)
         T["p_holm"] = holm(T["p"].tolist())  # over every comparison in the file
         T.to_csv(args.out / "representation_tests.csv", index=False)
+    main_preds = RESULTS / "transfer" / "predictions.csv"
+    if bonus and main_preds.exists():
+        Q = pd.read_csv(main_preds, dtype={"sample": str})  # ids compared as text
+        cmp = []
+        for (src, tgt, rep, key), g in P.groupby(["train", "test", "representation", "method"]):
+            order = data[tgt][0].index.astype(str)
+            a = g.assign(sample=g["sample"].astype(str)).set_index("sample").loc[order, "pred"].to_numpy()
+            for ref in ("enlr", "svm"):
+                r = Q[(Q.train == src) & (Q.test == tgt) & (Q.representation == rep) & (Q.method == ref)]
+                if len(r):
+                    b = r.set_index("sample").loc[order, "pred"].to_numpy()
+                    cmp.append({"train": src, "test": tgt, "representation": rep, "a": key, "b": ref,
+                                **paired_boot_diff(data[tgt][1].to_numpy(), a, b, boots[tgt])})
+        if cmp:
+            C = pd.DataFrame(cmp)
+            C["p_holm"] = holm(C["p"].tolist())
+            C.to_csv(args.out / "bonus_vs_main.csv", index=False)
+            print(C.round(3).to_string(index=False))
     save()
     M = pd.DataFrame(metrics)
     print(M.pivot_table(index=["train", "test"], columns=["method", "representation"],

@@ -63,5 +63,26 @@
    "mlp",
    "ae"
   ]
+ },
+ {
+  "time": "2026-12-06T23:59:14",
+  "dataset": "Golub 34",
+  "script": "run_transfer.py",
+  "mode": "all72",
+  "detail": "transfer study, bonus models: Golub as source and target"
+ },
+ {
+  "time": "2026-12-07T00:01:50",
+  "dataset": "Golub 34",
+  "script": "run_transfer.py",
+  "mode": "all72",
+  "detail": "transfer study, bonus models: Golub as source and target"
+ },
+ {
+  "time": "2026-12-07T00:04:22",
+  "dataset": "Golub 34",
+  "script": "run_transfer.py",
+  "mode": "all72",
+  "detail": "transfer study, bonus models: Golub as source and target"
  }
 ]

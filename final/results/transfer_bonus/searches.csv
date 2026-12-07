@@ -1,0 +1,7 @@
+train,representation,method,inner_balanced_accuracy,search_seconds,best_params
+golub,zscore,mlp,0.9788888888888888,86.88450809998903,"{""select__k"": 10, ""clf__hidden_layer_sizes"": [256, 64], ""clf__alpha"": 0.01}"
+golub,zscore,ae,0.9688888888888888,100.22821860003751,"{""clf__C"": 1.0, ""code__n_code"": 32}"
+mile,zscore,mlp,0.9879599048589874,204.89026919996832,"{""select__k"": 2000, ""clf__hidden_layer_sizes"": [256, 64], ""clf__alpha"": 1.0}"
+mile,zscore,ae,0.9831281005776418,358.93011140008457,"{""clf__C"": 0.01, ""code__n_code"": 32}"
+andersson,zscore,mlp,0.9949999999999999,99.16077029996086,"{""select__k"": 100, ""clf__hidden_layer_sizes"": [64], ""clf__alpha"": 0.01}"
+andersson,zscore,ae,0.99,80.7021355999168,"{""clf__C"": 0.01, ""code__n_code"": 8}"

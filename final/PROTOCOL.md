@@ -291,6 +291,45 @@ Run once each, as registered, and logged in `results/locked_test_log.json`
   AUC 0.994, autoencoder 0.955 / 0.986, against EN-LR 0.963 / 0.995 and SVM
   0.969 / 0.995 from the main run; no difference (Holm p = 1).
 
+## Bonus B1 transfer (2026-12-07)
+
+`results/transfer_bonus/`, cohort z-score only, as registered (27 min).
+Golub was read twice, both logged: a smoke test with Andersson as the only
+source (its output was kept outside `results/`) and the full run.
+Balanced accuracy, with EN-LR / SVM from the main run for comparison:
+
+| Direction | MLP | Autoencoder | EN-LR | SVM |
+|---|---|---|---|---|
+| Golub → MILE | 0.947 | 0.895 | 0.942 | 0.912 |
+| Golub → Andersson | 0.949 | 0.943 | 0.954 | 0.939 |
+| MILE → Golub | 0.959 | 0.989 | 0.979 | 0.949 |
+| MILE → Andersson | 0.949 | 0.974 | 0.974 | 0.974 |
+| Andersson → Golub | **0.889** | 0.500 | 0.620 | 0.560 |
+| Andersson → MILE | **0.936** | 0.609 | 0.782 | 0.720 |
+
+`bonus_vs_main.csv` (paired bootstrap, Holm over the 24 comparisons):
+
+- Between Golub and MILE, and from MILE to Andersson, the bonus models are
+  close to EN-LR and SVM; the only significant differences there are
+  small (MLP 0.035 above SVM and the autoencoder 0.047 below EN-LR, both
+  Golub → MILE).
+- **From Andersson the MLP transfers where every other model fails:**
+  0.889 and 0.936, against 0.56–0.78 for EN-LR, SVM and RF (+0.16 to +0.33
+  over EN-LR and SVM, Holm p < 0.001). Its AUC is no higher (0.935 and 0.990);
+  the gain is in the threshold. On the prevalence subsets its share of samples
+  called AML rises with π (MILE target 0.19 → 0.43 for π 0.1 → 0.6, against
+  0.13–0.25 for EN-LR), and its balanced accuracy falls less with π
+  (Golub 0.89 → 0.72, MILE 0.94 → 0.86).
+- The autoencoder behaves like the linear models but worse: from Andersson
+  it calls almost nothing AML (BA 0.500 and 0.609).
+
+This qualifies the K4 conclusion above: the class-mix effect from Andersson
+is strong for the linear models, RF and the autoencoder, but one model
+trained on the same 121 samples largely avoids it. Why is not established by
+this run (one search per source; the MLP from Andersson used k = 100, one
+hidden layer of 64 and alpha 0.01). It is reported as an observation, not
+explained after the fact.
+
 ## Not yet frozen
 
 - The locked external sets GSE13164 and TARGET (week 6): which source models
