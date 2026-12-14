@@ -1,0 +1,109 @@
+% Ek A -- final phase. DRAFT prepared with Claude Code: the student must read every row,
+% correct anything that does not match what he actually did, and only then submit it.
+\documentclass[11pt,a4paper]{article}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+    ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\else
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{newtxtext}
+\fi
+\usepackage[turkish]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs,tabularx,xltabular,array,enumitem,xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\urlstyle{tt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+
+\title{Ek A -- GenAI Kullanım Beyanı\\[2pt]\large Final Raporu: ALL/AML Lösemi Alt Tip Sınıflandırması}
+\author{Enes AY -- 503020260092\\\small Eskişehir Osmangazi Üniversitesi, Fen Bilimleri Enstitüsü, Yapay Zeka Programı}
+\date{Aralık 2026}
+
+\begin{document}
+\maketitle
+
+\section*{1. Beyan}
+Projenin final aşamasında, ara rapordaki gibi, Anthropic'in \textbf{Claude Opus 5.5} modeli Claude Code
+masaüstü uygulaması üzerinden yardımcı araç olarak kullanılmıştır. Final kodu (\url{final/}), deney
+betikleri, şekiller, İngilizce makale metni, ek rapor ve bu beyanın taslağı Claude Code ile yazılmış;
+betikler Claude Code tarafından benim bilgisayarımda çalıştırılmıştır. Deney tasarımına ilişkin
+öneriler (protokolün dondurulması, bonus modellerin kurulumu, aktarım deneyi, dış setlerin
+bırakılması) model tarafından getirilmiş, her biri tarafımca onaylandıktan sonra uygulanmıştır.
+Kilitli Golub test örneklerine her erişim ve her commit/push benim açık onayımla yapılmıştır.
+Modelin ürettiği tüm içerik tarafımca gözden geçirilmiştir; raporun ve kodun içeriğine ilişkin tüm
+sorumluluk bana aittir. Ek B (``Kendi sözlerimle'') yapay zekâ kullanılmadan tarafımca yazılmıştır.
+
+\section*{2. Kullanım tablosu}
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.2cm} Y >{\raggedright\arraybackslash}p{2.9cm} Y Y@{}}
+\toprule
+Araç / sürüm & Amaç & Bölüm / dosya & Öğrencinin katkısı & Nasıl doğrulandı \\
+\midrule
+\endhead
+Claude Opus 5.5 (Claude Code) & İç içe CV, ana yöntemler ve sızıntı deneyi kodu &
+\url{final/src/}, \url{final/scripts/} &
+Final kodunun ara rapor çalışmasını değiştirmeden ayrı bir klasörde yazılmasını istedi; protokolün
+dondurulmasını ve kilitli test erişimlerini onayladı &
+Etiket permütasyonunda iç içe protokol şans düzeyinde (BA 0,51); her kilitli erişim
+\url{results/locked_test_log.json} dosyasında kayıtlı \\
+Claude Opus 5.5 (Claude Code) & Bonus modeller (MLP, otokodlayıcı, TabPFN v2) &
+\url{final/src/leukemia_final/bonus.py} &
+Bonus işlerinin başlatılmasını ve TabPFN v2 ağırlıklarının indirilmesini onayladı &
+Aynı dış katlar örnek kümeleri üzerinden denetlendi; ağırlık dosyasının SHA-256 özeti protokole
+yazıldı \\
+Claude Opus 5.5 (Claude Code) & Kohortlar arası aktarım ve yaygınlık deneyi &
+\url{final/scripts/run_transfer.py} &
+Planı ve çalıştırılmasını onayladı &
+Kayıtlı plan (\url{final/PROTOCOL.md}) çalıştırmadan önce commit edildi \\
+Claude Opus 5.5 & Sonuçların yorumlanması ve Türkçe açıklanması & -- &
+Her deneyden sonra sonuçların Türkçe açıklanmasını istedi; projenin 1--2 gün içinde
+tamamlanmasına ve makalenin İngilizce yazılmasına karar verdi &
+Yorumlar sonuç dosyalarıyla karşılaştırıldı \\
+Claude Opus 5.5 (Claude Code) & Şekiller, tablolar, İngilizce makale ve ek rapor &
+\url{final/paper/}, \url{final/results/figures/} &
+Makalenin dilini ve kapsamını belirledi &
+Tablolardaki ve metindeki sayılar betiklerle sonuç dosyalarından üretiliyor
+(\url{final/scripts/make_paper_tables.py}) \\
+Claude Opus 5.5 & Literatür iddialarının denetimi & \url{reports/literature/} &
+İddiaların kaynak metinlerle denetlenmesini ve son beş yılın kaynaklarına ağırlık verilmesini istedi &
+Makaledeki iddialar ara aşamada oluşturulan iddia denetimine (\url{claim_audit.md}) göre
+yazıldı \\
+Claude Opus 5.5 & Video için anlatım taslağı & yerel dosya, depoya eklenmedi &
+Videoyu kendi sesiyle ve kendi cümleleriyle kaydetti; kodu canlı çalıştırdı & -- \\
+\bottomrule
+\end{xltabular}}
+
+\section*{3. Önemli prompt'ların özeti}
+\begin{itemize}
+\item Final için gerekli kodların, ara raporu yüklediğimiz çalışmayı değiştirmeden ayrı bir klasörde
+yazılması istendi.
+\item Komutların asistan tarafından terminalde çalıştırılması istendi (``bunları sen de yapabilirsin'').
+\item Her deney bitince sonuçların açıklanması istendi.
+\item Bonus modellerin (B1) başlatılması, kilitli Golub örneklerinin açılması ve TabPFN v2 kullanımı
+ayrı ayrı onaylandı.
+\item Projenin raporuyla birlikte tamamlanması istendi; ``tamamlanması için ne gerekiyorsa'' yapılması,
+1--2 gün içinde bitirilmesi ve makalenin İngilizce yazılması söylendi.
+\end{itemize}
+
+\section*{4. Yakalanan ve düzeltilen hatalar}
+\begin{itemize}
+\item Bir analiz sırasında kilitli veri okuması kayıt kapalıyken yapıldı; okuma sonradan kayda eklendi
+ve kayıt bir daha kapatılmadı.
+\item TabPFN'in geliştirme koşusu önceki bonus sonuç dosyalarının üzerine yazdı; dosyalar git'ten geri
+alındı, betikler diğer yöntemlerin satırlarını koruyacak şekilde düzeltildi (protokolde kayıtlı).
+\item Aktarım karşılaştırmasında örnek kimliklerinin türü uyuşmadı (sayı / metin); karşılaştırma metin
+üzerinden yapılacak şekilde düzeltildi.
+\item Makale taslağındaki doğrulanmamış bir ifade (ağların kayıp eğrilerine ilişkin) şekil
+incelenmeden önce metinden çıkarıldı.
+\end{itemize}
+
+\vspace{1em}
+\noindent Enes AY (503020260092) \hfill Aralık 2026
+\end{document}

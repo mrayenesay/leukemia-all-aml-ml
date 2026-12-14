@@ -111,12 +111,26 @@ def main() -> None:
 
     metrics, preds, searches, prev = [], [], [], []
 
+    # a bonus run keeps the other bonus methods' rows already in the folder
+    old = {}
+    if bonus:
+        for name in ("metrics", "predictions", "searches", "prevalence", "bonus_vs_main"):
+            f = args.out / f"{name}.csv"
+            if f.exists():
+                d = pd.read_csv(f, dtype={"sample": str} if name == "predictions" else None)
+                col = "a" if name == "bonus_vs_main" else "method"
+                old[name] = d[~d[col].isin(args.methods)]
+
+    def with_old(name, new: pd.DataFrame) -> pd.DataFrame:
+        return pd.concat([old[name], new], ignore_index=True) if name in old else new
+
     def save():
-        pd.DataFrame(metrics).to_csv(args.out / "metrics.csv", index=False)
-        pd.DataFrame(preds).to_csv(args.out / "predictions.csv", index=False)
-        pd.DataFrame(searches).to_csv(args.out / "searches.csv", index=False)
+        with_old("metrics", pd.DataFrame(metrics)).to_csv(args.out / "metrics.csv", index=False)
+        with_old("predictions", pd.DataFrame(preds)).to_csv(args.out / "predictions.csv", index=False)
+        with_old("searches", pd.DataFrame(searches)).to_csv(args.out / "searches.csv", index=False)
         if prev:
-            summarise_prevalence(pd.DataFrame(prev)).to_csv(args.out / "prevalence.csv", index=False)
+            with_old("prevalence", summarise_prevalence(pd.DataFrame(prev))).to_csv(
+                args.out / "prevalence.csv", index=False)
 
     for src in args.sources:
         Xs_raw, ys, _ = data[src]
@@ -188,8 +202,8 @@ def main() -> None:
                     cmp.append({"train": src, "test": tgt, "representation": rep, "a": key, "b": ref,
                                 **paired_boot_diff(data[tgt][1].to_numpy(), a, b, boots[tgt])})
         if cmp:
-            C = pd.DataFrame(cmp)
-            C["p_holm"] = holm(C["p"].tolist())
+            C = with_old("bonus_vs_main", pd.DataFrame(cmp))
+            C["p_holm"] = holm(C["p"].tolist())  # over every bonus comparison in the file
             C.to_csv(args.out / "bonus_vs_main.csv", index=False)
             print(C.round(3).to_string(index=False))
     save()

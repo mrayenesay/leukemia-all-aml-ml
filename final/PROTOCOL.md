@@ -221,7 +221,19 @@ results do not change).
   fine-tuning and no search over its own settings. The inner search chooses
   only k from 50, 100, 200, 500, because the model takes at most 500 features.
   The package version, the weights and the device are written here when it is
-  installed, before the first fit.
+  installed, before the first fit. *Filled in on 2026-12-14, after install
+  and before any fit on our data:* `tabpfn` 10.4.0 with the TabPFN v2
+  classifier weights (Hollmann et al., Nature 2025), the package's own v2
+  default file `tabpfn-v2-classifier-finetuned-zk73skhh.ckpt` from the
+  Hugging Face repository `Prior-Labs/TabPFN-v2-clf` (29,009,539 bytes,
+  SHA-256 `cf8c519c…5210e49`; Prior Labs License 1.1, Apache-2.0 with an
+  attribution clause), loaded from a local path. CPU (`device="cpu"`); the
+  package's 1,000-sample CPU limit is lifted with
+  `TABPFN_ALLOW_CPU_LARGE_DATASET=true` because MILE training folds have
+  about 1,030 samples. Settings: package defaults (`n_estimators="auto"`,
+  which resolved to 8 in the install test) except `balance_probabilities=True`,
+  the counterpart of `class_weight="balanced"` in every other model, and
+  `random_state=42`. The install test used random numbers only.
 
 Order of runs, each once: Golub dev38; then Golub split and all72 (logged in
 `results/locked_test_log.json`; the 34 samples were already opened for the
@@ -330,11 +342,62 @@ this run (one search per source; the MLP from Andersson used k = 100, one
 hidden layer of 64 and alpha 0.01). It is reported as an observation, not
 explained after the fact.
 
-## Not yet frozen
+## Bonus B2 on dev38 and the remaining B2 runs (2026-12-14)
 
-- The locked external sets GSE13164 and TARGET (week 6): which source models
-  are applied and on which genes.
-- The TabPFN version, weights and device (see the bonus entry above).
+`results/golub_cv/dev38_bonus/` (tabpfn rows): TabPFN v2 BA 0.939
+[0.83–1.00], AUC 0.997, recall 0.907, specificity 0.972; no difference from
+EN-LR or SVM (Holm p = 1). The inner search chose k = 100 (9/25), 50 (7),
+200 (7), 500 (2); about 46 s per outer fold on the CPU.
+
+A bookkeeping fault, fixed before any other B2 run: the dev38 B2 run first
+overwrote the B1 files in `dev38_bonus/`. They were restored from git
+(commit c3d26cd) and the TabPFN rows added; the bonus scripts now keep the
+other bonus methods' rows when they write a bonus folder. No result changed.
+
+The other B2 runs follow the B1 order (Golub split and all72, logged;
+Andersson 5×5; MILE 1×5; transfer with the cohort z-score). One change, made
+now for cost and before any B2 transfer fit: TabPFN predicts in context, so
+each prevalence subset costs a forward pass over the source cohort; the B2
+transfer run uses 20 subsets per π instead of 200. Holm in
+`transfer_bonus/bonus_vs_main.csv` then runs over the B1 and B2 comparisons
+together (36 instead of 24).
+
+## Bonus B2 on the locked Golub samples (2026-12-14)
+
+Run once each, logged. **Split**: TabPFN misses only sample 66, the AML
+sample every main method missed (BA 0.964, AUC 1.000). **All72** (5×5):
+BA 0.954 [0.91–1.00], AUC 0.996; no difference from EN-LR or SVM (Holm p = 1).
+The inner search chose k = 50 in 12/25 folds (200: 5, 100: 4, 500: 4);
+about 94 s per outer fold on the CPU.
+
+## Interpretability and training curves (2026-12-14)
+
+Both are descriptive analyses after all models were evaluated; nothing in them
+changes a model, a grid or a reported score.
+
+- `run_interpretability.py`: EN-LR refitted in each outer fold with the
+  settings its inner search chose in the main run (Golub all72, logged;
+  Andersson; MILE); coefficients averaged over folds. On Golub the top genes
+  are CD33, CST3, CTSD, MGST1 (AML) and TCF3, CCND3 (ALL); CST3, ZYX and CD33,
+  named as AML-high by Golub et al. (claim audit A55), rank 1-8. CST3, CD33,
+  MGST1, KIT, APLP2, CD79A, PLAGL1, CTSA, KYNU, LEF1 and PNKD are in the top
+  50 of at least two cohorts. MILE's model uses other genes (MPL, DLK1,
+  SHISA2).
+- `run_loss_curves.py`: MLP and autoencoder refitted in the five outer folds of
+  seed 42 with their chosen settings; loss per epoch on the outer training and
+  test parts (the test part only draws the curve). The MLP's validation log
+  loss stays 10-100 times above its training loss (over-confidence, BA
+  unaffected). On Golub and Andersson the autoencoder's training MSE falls to
+  about 1e-3 while the held-out MSE stays near 1: it memorises the training
+  samples. On MILE both fall together.
+
+## Dropped from the plan (2026-12-14)
+
+The locked external sets MILE stage II (GSE13164) and TARGET RNA-seq are not
+used. The course deadline left one or two days, and neither set is required
+by the course. Neither was downloaded beyond the GSE13164 metadata seen in
+the interim phase, and no model was applied to them, so they remain untouched
+for later work. The paper lists them as future work.
 
 ## Locked Golub runs (done 2026-12-03)
 

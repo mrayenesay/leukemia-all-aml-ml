@@ -31,13 +31,14 @@ from leukemia.config import SEED  # noqa: E402
 from leukemia.data import load_golub  # noqa: E402
 from leukemia_final.bonus import ALL_METHODS, BONUS  # noqa: E402
 from leukemia_final.evaluation import (METRICS, _param_to_json, bonus_vs_main,  # noqa: E402
-                                       classification_metrics, decision_score, run_and_save)
+                                       classification_metrics, decision_score, merge_methods,
+                                       run_and_save)
 from leukemia_final.lock import log_unlock  # noqa: E402
 from leukemia_final.models import METHODS, make_search  # noqa: E402
 from leukemia_final.paths import RESULTS  # noqa: E402
 
 
-def run_split(ds, methods, out: Path) -> None:
+def run_split(ds, methods, out: Path, keep_other_methods: bool = False) -> None:
     tr = (ds.meta["split"] == "train").to_numpy()
     Xtr, ytr = ds.X.to_numpy()[tr], ds.y.to_numpy()[tr]
     Xte, yte = ds.X.to_numpy()[~tr], ds.y.to_numpy()[~tr]
@@ -52,9 +53,12 @@ def run_split(ds, methods, out: Path) -> None:
                      "best_params": json.dumps(search.best_params_, default=_param_to_json)})
         preds += [{"method": key, "sample": i, "y": int(t), "pred": int(p), "score": float(s)}
                   for i, t, p, s in zip(ds.X.index[~tr], yte, pred, score)]
-    table = pd.DataFrame(rows)
+    table, preds = pd.DataFrame(rows), pd.DataFrame(preds)
+    if keep_other_methods:
+        table = merge_methods(out / "test34_metrics.csv", table, methods)
+        preds = merge_methods(out / "test34_predictions.csv", preds, methods)
     table.to_csv(out / "test34_metrics.csv", index=False)
-    pd.DataFrame(preds).to_csv(out / "test34_predictions.csv", index=False)
+    preds.to_csv(out / "test34_predictions.csv", index=False)
     print(table.set_index("method")[METRICS].round(3).to_string())
 
 
@@ -82,10 +86,10 @@ def main() -> None:
         log_unlock("run_golub_cv.py", args.mode, args.methods)
     print(f"[cv] mode {args.mode}, methods {args.methods}", flush=True)
     if args.mode == "split":
-        run_split(ds, args.methods, out)
+        run_split(ds, args.methods, out, keep_other_methods=all(bonus))
         return
     keep = ds.meta["split"] == "train" if args.mode == "dev38" else slice(None)
-    run_and_save(ds.X[keep], ds.y[keep], args.methods, out)
+    run_and_save(ds.X[keep], ds.y[keep], args.methods, out, keep_other_methods=all(bonus))
     main_dir = RESULTS / "golub_cv" / args.mode
     if all(bonus) and (main_dir / "folds.csv").exists():
         cmp = bonus_vs_main(main_dir, out)

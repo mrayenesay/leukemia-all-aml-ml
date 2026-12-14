@@ -1,10 +1,13 @@
-"""Bonus models B1 (MLP, autoencoder) and B2 (TabPFN), registered in
+"""Bonus models B1 (MLP, autoencoder) and B2 (TabPFN v2), registered in
 PROTOCOL.md, "Bonus models B1 and B2", before any of them was fitted.
 
 They are kept apart from ``models.METHODS`` so that the default runs of the
 main study do not change; ``ALL_METHODS`` holds both.
 """
 from __future__ import annotations
+
+import os
+from pathlib import Path
 
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -15,6 +18,23 @@ from sklearn.utils.class_weight import compute_sample_weight
 from leukemia.config import SEED
 
 from .models import K_GRID, METHODS, Method
+
+
+# B2: TabPFN v2 weights, as registered (PROTOCOL.md); MILE training folds exceed
+# the package's 1,000-sample CPU limit
+TABPFN_WEIGHTS = Path(os.environ.get(
+    "TABPFN_V2_WEIGHTS",
+    Path.home() / ".cache" / "tabpfn" / "tabpfn-v2-classifier-finetuned-zk73skhh.ckpt"))
+os.environ.setdefault("TABPFN_ALLOW_CPU_LARGE_DATASET", "true")
+
+
+def make_tabpfn():
+    from tabpfn import TabPFNClassifier
+    if not TABPFN_WEIGHTS.exists():
+        raise FileNotFoundError(f"TabPFN v2 weights not found at {TABPFN_WEIGHTS}; "
+                                "see final/README.md")
+    return TabPFNClassifier(model_path=str(TABPFN_WEIGHTS), device="cpu",
+                            balance_probabilities=True, random_state=SEED)
 
 
 class BalancedMLP(MLPClassifier):
@@ -86,6 +106,7 @@ BONUS: dict[str, Method] = {m.key: m for m in [
            lambda: LogisticRegression(class_weight="balanced", max_iter=5000, random_state=SEED),
            {"code__n_code": [8, 32], "clf__C": [0.01, 1.0, 100.0]},
            reducer=lambda: AutoencoderCode()),
+    Method("tabpfn", "TabPFN v2 (B2)", make_tabpfn, {"select__k": [50, 100, 200, 500]}),
 ]}
 
 ALL_METHODS: dict[str, Method] = {**METHODS, **BONUS}

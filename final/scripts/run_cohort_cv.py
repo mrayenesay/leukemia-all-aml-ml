@@ -55,7 +55,7 @@ def main() -> None:
           f"{ds.X.shape[1]} features, seeds {seeds}", flush=True)
     extra = {"impute": KNNImputer(n_neighbors=5)} if args.imputer == "knn" else None
     run_and_save(ds.X, ds.y, args.methods, out, seeds=seeds, cohort=args.cohort, extra_params=extra,
-                 cache=args.cache)
+                 cache=args.cache, keep_other_methods=all(bonus))
     main_dir = RESULTS / "cohort_cv" / name
     if all(bonus) and (main_dir / "folds.csv").exists():
         cmp = bonus_vs_main(main_dir, out)

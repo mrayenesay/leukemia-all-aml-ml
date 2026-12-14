@@ -84,5 +84,37 @@
   "script": "run_transfer.py",
   "mode": "all72",
   "detail": "transfer study, bonus models: Golub as source and target"
+ },
+ {
+  "time": "2026-12-14T18:04:34",
+  "dataset": "Golub 34",
+  "script": "run_golub_cv.py",
+  "mode": "split",
+  "detail": [
+   "tabpfn"
+  ]
+ },
+ {
+  "time": "2026-12-14T18:06:19",
+  "dataset": "Golub 34",
+  "script": "run_interpretability.py",
+  "mode": "all72",
+  "detail": "interpretability: EN-LR refitted per outer fold of all72"
+ },
+ {
+  "time": "2026-12-14T18:06:45",
+  "dataset": "Golub 34",
+  "script": "run_golub_cv.py",
+  "mode": "all72",
+  "detail": [
+   "tabpfn"
+  ]
+ },
+ {
+  "time": "2026-12-14T18:18:11",
+  "dataset": "Golub 34",
+  "script": "run_loss_curves.py",
+  "mode": "all72",
+  "detail": "loss curves of the bonus networks, all72 outer folds of seed 42"
  }
 ]

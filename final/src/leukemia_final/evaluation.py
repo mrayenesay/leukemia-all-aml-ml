@@ -157,14 +157,27 @@ def pairwise(folds: pd.DataFrame, metric: str = "balanced_accuracy",
     return out
 
 
+def merge_methods(path, new: pd.DataFrame, methods) -> pd.DataFrame:
+    """``new`` plus the rows of other methods already in ``path`` (so that a
+    run of some bonus methods keeps the results of the others)."""
+    from pathlib import Path
+    path = Path(path)
+    if not path.exists():
+        return new
+    old = pd.read_csv(path)
+    return pd.concat([old[~old["method"].isin(methods)], new], ignore_index=True)
+
+
 def run_and_save(X: pd.DataFrame, y: pd.Series, methods: list[str], out, seeds=CV_SEEDS,
                  cohort: str = "golub", extra_params: dict | None = None,
-                 cache: bool = False) -> pd.DataFrame:
+                 cache: bool = False, keep_other_methods: bool = False) -> pd.DataFrame:
     """Nested CV for each method; writes folds, out-of-fold predictions, the
     summary with corrected CIs and the Holm-adjusted pairwise tests to ``out``.
 
     ``extra_params`` are fixed pipeline parameters added to every candidate of
     the search, e.g. ``{"impute": KNNImputer()}`` to swap a step.
+    ``keep_other_methods`` keeps the rows of methods not in ``methods`` that
+    are already in ``out`` (used for the bonus folders).
     """
     from .bonus import ALL_METHODS
     folds, oof = [], []
@@ -177,9 +190,15 @@ def run_and_save(X: pd.DataFrame, y: pd.Series, methods: list[str], out, seeds=C
         oof.append(o)
         print(f"[cv] {key:5s} BA {f['balanced_accuracy'].mean():.3f} "
               f"AUC {f['roc_auc'].mean():.3f}  ({time.perf_counter() - t0:.0f}s)", flush=True)
-        pd.concat(folds).to_csv(out / "folds.csv", index=False)  # keep partial results
-        pd.concat(oof).to_csv(out / "oof_predictions.csv", index=False)
-    folds = pd.concat(folds)
+        pd.concat(folds).to_csv(out / "folds_partial.csv", index=False)  # in case a run stops
+    folds, oof = pd.concat(folds), pd.concat(oof)
+    (out / "folds_partial.csv").unlink(missing_ok=True)
+    if keep_other_methods:
+        folds = merge_methods(out / "folds.csv", folds, methods)
+        oof = merge_methods(out / "oof_predictions.csv", oof, methods)
+        methods = list(dict.fromkeys(folds["method"]))
+    folds.to_csv(out / "folds.csv", index=False)
+    oof.to_csv(out / "oof_predictions.csv", index=False)
     summary = summarise(folds)
     summary.to_csv(out / "summary.csv", index=False)
     if len(methods) > 1:

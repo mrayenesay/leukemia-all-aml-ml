@@ -1,0 +1,21 @@
+\begin{table}[!t]
+\caption{Nested CV within the two other cohorts: Andersson $5\times5$, MILE $1\times5$ (mean $\pm$ SD over outer folds). Same methods, grids and protocol as \tabref{tab:golub}.}
+\label{tab:cohorts}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Andersson ($n=121$)} & \multicolumn{2}{c}{MILE ($n=1{,}292$)}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Method & Bal.\ acc. & AUC & Bal.\ acc. & AUC\\
+\midrule
+DT & 0.867$\pm$0.065 & 0.869 & 0.967$\pm$0.019 & 0.972\\
+EN-LR & 0.982$\pm$0.041 & \textbf{1.000} & 0.985$\pm$0.004 & 0.998\\
+SVM & 0.977$\pm$0.038 & 0.999 & 0.985$\pm$0.007 & \textbf{0.999}\\
+RF & 0.953$\pm$0.084 & 0.999 & 0.980$\pm$0.010 & 0.997\\
+\midrule
+MLP (B1) & \textbf{0.983$\pm$0.027} & 0.999 & \textbf{0.986$\pm$0.006} & 0.998\\
+AE + LR (B1) & 0.977$\pm$0.029 & 0.999 & 0.981$\pm$0.003 & 0.997\\
+\bottomrule
+\end{tabular}
+\end{table}

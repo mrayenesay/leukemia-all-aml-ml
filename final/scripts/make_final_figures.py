@@ -19,15 +19,22 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import leukemia_final  # noqa: E402,F401
-from leukemia.plotting import (AQUA, BLUE, COL_W, GRID, INK, INK2, ORANGE, PAGE_W,  # noqa: E402
-                               VIOLET, panel_label, set_style)
+from leukemia.plotting import (AQUA, BLUE, CLASS_COLORS, COL_W, GRID, INK, INK2, ORANGE,  # noqa: E402
+                               PAGE_W, VIOLET, panel_label, set_style)
+from sklearn.metrics import precision_recall_curve, roc_curve  # noqa: E402
 from leukemia_final.models import K_GRID  # noqa: E402
 from leukemia_final.paths import FIGURES, RESULTS  # noqa: E402
 from matplotlib import pyplot as plt  # noqa: E402
+from matplotlib.ticker import NullFormatter  # noqa: E402
 
 # fixed method order and colours (same slots in every figure)
 METHOD_COLORS = {"dt": INK2, "enlr": BLUE, "svm": ORANGE, "rf": AQUA}
 METHOD_NAMES = {"dt": "DT", "enlr": "EN-LR", "svm": "SVM", "rf": "RF"}
+BONUS_STYLE = {"mlp": dict(color=VIOLET, ls="-"), "ae": dict(color=VIOLET, ls=":"),
+               "tabpfn": dict(color=INK, ls="--")}
+BONUS_NAMES = {"mlp": "MLP", "ae": "AE + LR", "tabpfn": "TabPFN"}
+CV_DIRS = {"golub": ("golub_cv", "all72"), "andersson": ("cohort_cv", "andersson"),
+           "mile": ("cohort_cv", "mile")}
 # transfer: directions in reading order, one colour per representation
 DIRECTIONS = [("golub", "mile"), ("golub", "andersson"), ("mile", "golub"),
               ("mile", "andersson"), ("andersson", "golub"), ("andersson", "mile")]
@@ -290,6 +297,164 @@ def _prevalence(method: str) -> None:
     save(fig, f"fig_prevalence_{method}", None)
 
 
+def _oof(cohort: str, bonus: bool = False) -> pd.DataFrame | None:
+    group, name = CV_DIRS[cohort]
+    p = RESULTS / group / (f"{name}_bonus" if bonus else name) / "oof_predictions.csv"
+    return pd.read_csv(p) if p.exists() else None
+
+
+def _mean_curves(g: pd.DataFrame):
+    """ROC (TPR on an FPR grid) and PR (interpolated precision on a recall grid),
+    each from the pooled out-of-fold scores of one CV seed, averaged over seeds."""
+    grid = np.linspace(0, 1, 201)
+    tprs, precs = [], []
+    for _, d in g.groupby("seed"):
+        fpr, tpr, _ = roc_curve(d.y, d.score)
+        tprs.append(np.interp(grid, fpr, tpr))
+        prec, rec, _ = precision_recall_curve(d.y, d.score)
+        prec = np.maximum.accumulate(prec)  # interpolated precision, recall descending
+        precs.append(np.interp(grid, rec[::-1], prec[::-1]))
+    tpr = np.mean(tprs, axis=0)
+    tpr[0] = 0.0
+    return grid, tpr, np.mean(precs, axis=0)
+
+
+def fig_roc_pr(_mode: str) -> None:
+    """ROC and precision-recall curves of every model in the three cohorts."""
+    cohorts = [c for c in CV_DIRS if _oof(c) is not None]
+    if not cohorts:
+        return
+    fig, axes = plt.subplots(2, len(cohorts), figsize=(PAGE_W, 3.5), sharey="row")
+    for j, c in enumerate(cohorts):
+        main, bon = _oof(c), _oof(c, bonus=True)
+        series = [(m, main[main.method == m], dict(color=METHOD_COLORS[m], ls="-"), METHOD_NAMES[m])
+                  for m in METHOD_COLORS]
+        if bon is not None:
+            series += [(m, bon[bon.method == m], BONUS_STYLE[m], BONUS_NAMES[m])
+                       for m in BONUS_STYLE if m in set(bon.method)]
+        for m, g, style, label in series:
+            grid, tpr, prec = _mean_curves(g)
+            axes[0, j].plot(grid, tpr, lw=1.1, label=label, **style)
+            axes[1, j].plot(grid, prec, lw=1.1, **style)
+        n, pos = len(main[(main.method == "enlr") & (main.seed == main.seed.iloc[0])]), None
+        pos = main[(main.method == "enlr") & (main.seed == main.seed.iloc[0])].y.mean()
+        axes[1, j].axhline(pos, color=INK2, lw=0.6, ls=(0, (1, 2)))
+        axes[0, j].plot([0, 1], [0, 1], color=INK2, lw=0.6, ls=(0, (1, 2)))
+        axes[0, j].set_title({"golub": "Golub (all 72)", "andersson": "Andersson",
+                              "mile": "MILE"}[c] + f", n = {n}")
+        axes[0, j].set_xlabel("false positive rate")
+        axes[1, j].set_xlabel("recall (AML)")
+        for ax in axes[:, j]:
+            ax.set_xlim(-0.01, 1.01)
+            ax.set_ylim(-0.01, 1.02)
+    axes[0, 0].set_ylabel("true positive rate")
+    axes[1, 0].set_ylabel("precision")
+    panel_label(axes[0, 0], "a")
+    panel_label(axes[1, 0], "b")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=len(labels), frameon=False,
+               bbox_to_anchor=(0.5, 1.03))
+    fig.tight_layout(w_pad=0.6, h_pad=0.8, rect=(0, 0, 1, 0.95))
+    save(fig, "fig_roc_pr", None)
+
+
+def fig_confusion_split(_mode: str) -> None:
+    """Confusion matrices on the 34 locked Golub test samples."""
+    d = RESULTS / "golub_cv"
+    if not (d / "split" / "test34_metrics.csv").exists():
+        return
+    t = pd.read_csv(d / "split" / "test34_metrics.csv")
+    if (d / "split_bonus" / "test34_metrics.csv").exists():
+        t = pd.concat([t, pd.read_csv(d / "split_bonus" / "test34_metrics.csv")])
+    names = {**METHOD_NAMES, **BONUS_NAMES}
+    t = t.set_index("method").loc[[m for m in names if m in set(t.method)]]
+    fig, axes = plt.subplots(1, len(t), figsize=(PAGE_W, 1.35))
+    for ax, (m, r) in zip(np.atleast_1d(axes), t.iterrows()):
+        cm = np.array([[r.tn, r.fp], [r.fn, r.tp]])
+        ax.imshow(cm / cm.sum(axis=1, keepdims=True), cmap="Blues", vmin=0, vmax=1)
+        for i in range(2):
+            for k in range(2):
+                frac = cm[i, k] / cm[i].sum()
+                ax.text(k, i, int(cm[i, k]), ha="center", va="center", fontsize=7,
+                        color="white" if frac > 0.6 else INK)
+        ax.set_xticks([0, 1], ["ALL", "AML"], fontsize=6)
+        ax.set_yticks([0, 1], ["ALL", "AML"] if m == t.index[0] else ["", ""], fontsize=6)
+        ax.set_title(f"{names[m]}\nBA {r.balanced_accuracy:.3f}", fontsize=7)
+        ax.grid(False)
+        ax.tick_params(length=0)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    axes[0].set_ylabel("true", fontsize=7)
+    fig.supxlabel("predicted", fontsize=7, y=-0.06)
+    fig.tight_layout(w_pad=0.3)
+    save(fig, "fig_confusion_split", None)
+
+
+def fig_loss_curves(_mode: str) -> None:
+    """Training and validation loss per epoch of the bonus networks (seed 42)."""
+    d = RESULTS / "loss_curves"
+    if not d.exists():
+        return
+    cohorts = [c for c in CV_DIRS if (d / f"{c}_mlp.csv").exists()]
+    fig, axes = plt.subplots(2, len(cohorts), figsize=(PAGE_W, 3.2))
+    axes = np.atleast_2d(axes)
+    for j, c in enumerate(cohorts):
+        for row, key, ylab in ((0, "mlp", "MLP: balanced\nlog loss"), (1, "ae", "AE: reconstruction\nMSE")):
+            ax = axes[row, j]
+            f = d / f"{c}_{key}.csv"
+            if not f.exists():
+                continue
+            g = pd.read_csv(f)
+            for _, h in g.groupby("fold"):
+                ax.plot(h.epoch, h.train_loss, color=BLUE, lw=0.7, alpha=0.6)
+                ax.plot(h.epoch, h.val_loss, color=ORANGE, lw=0.7, alpha=0.6)
+            ax.set_yscale("log")
+            ax.yaxis.set_minor_formatter(NullFormatter())
+            if j == 0:
+                ax.set_ylabel(ylab)
+            if row == 0:
+                ax.set_title({"golub": "Golub (all 72)", "andersson": "Andersson", "mile": "MILE"}[c])
+            if row == 1:
+                ax.set_xlabel("epoch")
+    panel_label(axes[0, 0], "a")
+    panel_label(axes[1, 0], "b")
+    handles = [plt.Line2D([], [], color=BLUE, lw=1.2), plt.Line2D([], [], color=ORANGE, lw=1.2)]
+    fig.legend(handles, ["training (outer training part)", "validation (outer test part)"],
+               loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.03))
+    fig.tight_layout(w_pad=0.6, h_pad=0.8, rect=(0, 0, 1, 0.94))
+    save(fig, "fig_loss_curves", None)
+
+
+def fig_genes(_mode: str, top: int = 12) -> None:
+    """Genes with the largest mean EN-LR coefficient in each cohort."""
+    d = RESULTS / "interpretability"
+    if not (d / "overlap.csv").exists():
+        return
+    ov = pd.read_csv(d / "overlap.csv")
+    shared = set(ov.loc[ov.n_cohorts >= 2, "gene"])
+    golub99 = set(ov.loc[ov.golub1999_aml_high, "gene"])
+    cohorts = [c for c in CV_DIRS if (d / f"{c}_enlr_genes.csv").exists()]
+    fig, axes = plt.subplots(1, len(cohorts), figsize=(PAGE_W, 2.3))
+    for ax, c, letter in zip(np.atleast_1d(axes), cohorts, "abc"):
+        t = pd.read_csv(d / f"{c}_enlr_genes.csv").dropna(subset=["gene"])
+        t = t.drop_duplicates("gene").head(top).iloc[::-1]
+        colors = [CLASS_COLORS["AML"] if v > 0 else CLASS_COLORS["ALL"] for v in t.mean_coef]
+        ax.barh(range(len(t)), t.mean_coef, color=colors, height=0.7)
+        labels = [g + ("*" if g in shared else "") + ("\u2020" if g in golub99 else "") for g in t.gene]
+        ax.set_yticks(range(len(t)), labels, fontsize=6.5)
+        ax.axvline(0, color=INK2, lw=0.6)
+        ax.set_title({"golub": "Golub (all 72)", "andersson": "Andersson", "mile": "MILE"}[c])
+        ax.set_xlabel("mean coefficient")
+        ax.grid(axis="y", visible=False)
+        panel_label(ax, letter)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=CLASS_COLORS["AML"]),
+               plt.Rectangle((0, 0), 1, 1, color=CLASS_COLORS["ALL"])]
+    fig.legend(handles, ["higher in AML", "higher in ALL"], loc="upper center", ncol=2,
+               frameon=False, bbox_to_anchor=(0.5, 1.04))
+    fig.tight_layout(w_pad=0.8, rect=(0, 0, 1, 0.93))
+    save(fig, "fig_genes", None)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--mode", default="dev38", choices=["dev38", "all72"])
@@ -297,7 +462,8 @@ def main() -> None:
     set_style()
     plt.rcParams["grid.color"] = GRID
     for fn in (fig_cv_scores, fig_leakage, fig_kcurve, fig_sensitivity, fig_search,
-               fig_transfer, fig_prevalence):
+               fig_transfer, fig_prevalence, fig_roc_pr, fig_confusion_split, fig_loss_curves,
+               fig_genes):
         fn(args.mode)
 
 

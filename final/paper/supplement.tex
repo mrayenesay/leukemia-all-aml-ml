@@ -1,0 +1,170 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[section]{placeins}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thesection}{S\arabic{section}}
+\graphicspath{{../results/figures/}}
+\newcommand{\figref}[1]{Fig.~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+\newcommand{\figfile}[2][width=\linewidth]{\IfFileExists{../results/figures/#2}{\includegraphics[#1]{#2}}{\fbox{\parbox{0.9\linewidth}{\centering pending: \texttt{\detokenize{#2}}}}}}
+
+\title{Supplementary Material\\[2pt]\large Leakage-Free Benchmarking and Cross-Cohort Transfer of ALL vs.\ AML
+Classifiers on Three Gene-Expression Cohorts}
+\author{Enes AY\\\small Eski\c{s}ehir Osmangazi University}
+\date{}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\noindent This supplement holds the results that did not fit into the six-page paper. Every table
+is generated from the result files by \texttt{final/scripts/make\_paper\_tables.py}, and every figure
+by \texttt{final/scripts/make\_final\_figures.py}; the frozen protocol and every decision made after
+it are in \texttt{final/PROTOCOL.md}. Code:
+\url{https://github.com/mrayenesay/leukemia-all-aml-ml}.
+
+% ---------------------------------------------------------------------------
+\section{Protocol and development runs on the 38 Golub training samples}
+% ---------------------------------------------------------------------------
+All choices below were made on the 38 Golub training samples (``dev38'') before the 34 locked
+samples were opened. The search spaces were registered in the interim report; three of them were
+widened once because the inner searches chose the edge of the grid: the number of genes $k$ (up to
+2,000 and ``all''), the SVM penalty $C$ (down to $10^{-5}$) and the EN-LR $\ell_1$ ratio (down to 0).
+They were not changed again afterwards. \tabref{tab:s-search} compares grid, random and TPE search;
+\tabref{tab:s-prep} the preprocessing variants; \figref{fig:s-kcurve} the number of genes;
+\figref{fig:s-sens} the sensitivity of the inner score to the hyper-parameters.
+
+\input{generated/supp_search.tex}
+\input{generated/supp_prep.tex}
+
+\begin{figure}[!htbp]
+\centering
+\figfile[width=0.72\linewidth]{fig_kcurve_dev38.pdf}
+\caption{Balanced accuracy against the number of genes $k$ kept by SelectKBest (Golub dev38, nested
+CV, other hyper-parameters tuned in the inner loop).}
+\label{fig:s-kcurve}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\figfile[width=0.85\linewidth]{fig_sensitivity_dev38.pdf}
+\caption{Inner-CV balanced accuracy over the frozen grids (Golub dev38): (a) linear SVM against $C$ for several $k$; (b) EN-LR, best over $k$, against $C$ and the $\ell_1$ ratio.}
+\label{fig:s-sens}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\figfile[width=0.72\linewidth]{fig_search_dev38.pdf}
+\caption{(a) Outer balanced accuracy (mean $\pm$ SD) and (b) wall time of grid, random and TPE search (Golub dev38, interim grids).}
+\label{fig:s-search}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Golub: score distributions and confusion matrices}
+% ---------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\figfile[width=0.8\linewidth]{fig_cv_scores_all72.pdf}
+\caption{Balanced accuracy of each of the 25 outer folds of the nested CV on all 72 Golub samples.}
+\label{fig:s-cvscores}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\figfile{fig_confusion_split.pdf}
+\caption{Confusion matrices on the 34 locked Golub test samples (tuned on the 38 training samples,
+tested once). Sample 66, an AML case, is missed by DT, EN-LR, SVM and RF.}
+\label{fig:s-confusion}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Bonus models: training curves and tests}
+% ---------------------------------------------------------------------------
+The MLP and the autoencoder were refitted in the five outer folds of seed 42 with the settings their
+inner search chose. For the MLP the curve is the class-balanced log loss on the training part and on
+the outer test part after each epoch; for the autoencoder the reconstruction MSE on both parts
+(\figref{fig:s-loss}). The outer test part is used here only to draw the curve, not to stop training
+or to choose anything. All bonus models were evaluated with five outer seeds (MILE: one), as required.
+
+Two patterns are visible. The MLP drives its training loss to $10^{-3}$--$10^{-2}$ while the validation
+loss stays one to two orders of magnitude higher and, on Golub, rises slightly after the first epochs:
+the network becomes over-confident on unseen samples, although its balanced accuracy is unaffected,
+and the strong L2 penalties chosen by the inner search (Sect.~S1) limit this. The autoencoder
+reconstructs the training samples of Golub and Andersson almost perfectly (MSE near $10^{-3}$) but not
+the held-out samples, whose MSE stays near 1, the variance of the z-scored genes: with 57--97 training
+samples it memorises rather than learns a general code. Its code still separates the classes inside the
+fold (Table~4 of the paper); the memorisation is consistent with its weaker results on the locked Golub samples and in
+transfer. On MILE, with about 1,030 training samples, training and validation MSE fall together.
+
+\begin{figure}[!htbp]
+\centering
+\figfile{fig_loss_curves.pdf}
+\caption{Training (blue, outer training part) and validation (orange, outer test part) loss of the MLP and the
+autoencoder per epoch, five outer folds of seed 42.}
+\label{fig:s-loss}
+\end{figure}
+
+\input{generated/supp_bonus.tex}
+
+% ---------------------------------------------------------------------------
+\section{Transfer between cohorts}
+% ---------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\figfile{fig_prevalence_rf.pdf}
+\caption{As Fig.~5 of the paper, for RF: balanced accuracy and share called AML on target subsets
+with AML share $\pi$.}
+\label{fig:s-prev-rf}
+\end{figure}
+
+\input{generated/supp_tbonus.tex}
+
+{\footnotesize\input{generated/supp_transfer.tex}}
+
+% ---------------------------------------------------------------------------
+\section{Genes}
+% ---------------------------------------------------------------------------
+\input{generated/supp_genes.tex}
+
+% ---------------------------------------------------------------------------
+\section{Access to the locked samples}
+% ---------------------------------------------------------------------------
+The 34 Golub test samples are read only through a function that writes an entry to
+\texttt{results/locked\_test\_log.json}. \tabref{tab:s-lock} lists every entry. The main methods were
+evaluated once on 3 December 2026; the bonus models later under the same frozen protocol. One
+analysis read on 4 December ran with logging switched off by mistake and was logged afterwards.
+
+{\footnotesize\input{generated/supp_lock.tex}}
+
+% ---------------------------------------------------------------------------
+\section{Reproduction}
+% ---------------------------------------------------------------------------
+\begin{verbatim}
+pip install -r final/requirements.txt
+python run_all.py                                    # data download and EDA (interim)
+python final/scripts/run_golub_cv.py --mode dev38    # development runs
+python final/scripts/run_golub_cv.py --mode split --open-locked-test
+python final/scripts/run_golub_cv.py --mode all72 --open-locked-test
+python final/scripts/run_cohort_cv.py --cohort andersson
+python final/scripts/run_cohort_cv.py --cohort mile --repeats 1
+python final/scripts/run_transfer.py
+python final/scripts/run_golub_cv.py --mode all72 --methods mlp ae tabpfn --open-locked-test
+python final/scripts/run_interpretability.py
+python final/scripts/run_loss_curves.py
+python final/scripts/make_final_figures.py
+python final/scripts/make_paper_tables.py
+\end{verbatim}
+The full list of commands, including the bonus runs per cohort, is in \texttt{final/README.md}.
+
+\end{document}

@@ -1,0 +1,21 @@
+\begin{longtable}{@{}p{2.4cm}p{3.4cm}p{1.0cm}p{7.8cm}@{}}
+\caption{Every read of the locked Golub samples (\texttt{results/locked\_test\_log.json}).}\label{tab:s-lock}\\
+\toprule
+Time & Script & Mode & Detail\\
+\midrule\endhead
+2026-12-03 19:44:09 & \texttt{run\_golub\_cv.py} & split & DT, EN-LR, SVM, RF\\
+2026-12-03 19:46:50 & \texttt{run\_golub\_cv.py} & all72 & DT, EN-LR, SVM, RF\\
+2026-12-04 01:25:01 & \texttt{run\_transfer.py} & all72 & transfer study: Golub as source and target\\
+2026-12-04 11:44:17 & \texttt{run\_transfer.py} & all72 & transfer study: Golub as source and target\\
+2026-12-04 16:04:40 & \texttt{ad-hoc analysis (session, 2026-12-04)} & all72 & per-gene within-sample rank statistics across cohorts after the transfer run; no model fitted (logged afterwards: the read itself ran with logging switched off by mistake)\\
+2026-12-05 22:53:27 & \texttt{run\_golub\_cv.py} & split & MLP, AE+LR\\
+2026-12-05 22:56:21 & \texttt{run\_golub\_cv.py} & all72 & MLP, AE+LR\\
+2026-12-06 23:59:14 & \texttt{run\_transfer.py} & all72 & transfer study, bonus models: Golub as source and target\\
+2026-12-07 00:01:50 & \texttt{run\_transfer.py} & all72 & transfer study, bonus models: Golub as source and target\\
+2026-12-07 00:04:22 & \texttt{run\_transfer.py} & all72 & transfer study, bonus models: Golub as source and target\\
+2026-12-14 18:04:34 & \texttt{run\_golub\_cv.py} & split & TabPFN\\
+2026-12-14 18:06:19 & \texttt{run\_interpretability.py} & all72 & interpretability: EN-LR refitted per outer fold of all72\\
+2026-12-14 18:06:45 & \texttt{run\_golub\_cv.py} & all72 & TabPFN\\
+2026-12-14 18:18:11 & \texttt{run\_loss\_curves.py} & all72 & loss curves of the bonus networks, all72 outer folds of seed 42\\
+\bottomrule
+\end{longtable}

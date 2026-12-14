@@ -1,0 +1,35 @@
+\begin{table}[!htbp]
+\caption{Bonus models against EN-LR and SVM in transfer (cohort z-score): paired bootstrap of the balanced-accuracy difference on the target, Holm-adjusted over all comparisons in the table.}
+\label{tab:s-tbonus}
+\centering\footnotesize
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Direction & Comparison & $\Delta$BA [95\% CI] & $p_\mathrm{Holm}$\\
+\midrule
+Andersson$\rightarrow$Golub & AE+LR vs.\ EN-LR & -0.120 [-0.21, -0.04] & 0.032\\
+Andersson$\rightarrow$Golub & AE+LR vs.\ SVM & -0.060 [-0.13, 0.00] & 1.000\\
+Andersson$\rightarrow$Golub & MLP vs.\ EN-LR & +0.269 [0.14, 0.38] & 0.000\\
+Andersson$\rightarrow$Golub & MLP vs.\ SVM & +0.329 [0.23, 0.42] & 0.000\\
+Andersson$\rightarrow$MILE & AE+LR vs.\ EN-LR & -0.173 [-0.19, -0.15] & 0.000\\
+Andersson$\rightarrow$MILE & AE+LR vs.\ SVM & -0.112 [-0.13, -0.10] & 0.000\\
+Andersson$\rightarrow$MILE & MLP vs.\ EN-LR & +0.155 [0.13, 0.17] & 0.000\\
+Andersson$\rightarrow$MILE & MLP vs.\ SVM & +0.216 [0.20, 0.24] & 0.000\\
+Golub$\rightarrow$Andersson & AE+LR vs.\ EN-LR & -0.012 [-0.07, 0.03] & 1.000\\
+Golub$\rightarrow$Andersson & AE+LR vs.\ SVM & +0.004 [-0.05, 0.04] & 1.000\\
+Golub$\rightarrow$Andersson & MLP vs.\ EN-LR & -0.005 [-0.02, 0.01] & 1.000\\
+Golub$\rightarrow$Andersson & MLP vs.\ SVM & +0.010 [-0.02, 0.04] & 1.000\\
+Golub$\rightarrow$MILE & AE+LR vs.\ EN-LR & -0.047 [-0.07, -0.03] & 0.000\\
+Golub$\rightarrow$MILE & AE+LR vs.\ SVM & -0.018 [-0.03, -0.00] & 0.120\\
+Golub$\rightarrow$MILE & MLP vs.\ EN-LR & +0.005 [-0.00, 0.01] & 1.000\\
+Golub$\rightarrow$MILE & MLP vs.\ SVM & +0.035 [0.02, 0.05] & 0.000\\
+MILE$\rightarrow$Andersson & AE+LR vs.\ EN-LR & +0.000 [-0.02, 0.02] & 1.000\\
+MILE$\rightarrow$Andersson & AE+LR vs.\ SVM & +0.000 [-0.02, 0.02] & 1.000\\
+MILE$\rightarrow$Andersson & MLP vs.\ EN-LR & -0.026 [-0.05, -0.01] & 0.140\\
+MILE$\rightarrow$Andersson & MLP vs.\ SVM & -0.026 [-0.05, -0.01] & 0.143\\
+MILE$\rightarrow$Golub & AE+LR vs.\ EN-LR & +0.011 [0.00, 0.03] & 1.000\\
+MILE$\rightarrow$Golub & AE+LR vs.\ SVM & +0.040 [0.00, 0.10] & 1.000\\
+MILE$\rightarrow$Golub & MLP vs.\ EN-LR & -0.020 [-0.06, 0.00] & 1.000\\
+MILE$\rightarrow$Golub & MLP vs.\ SVM & +0.009 [-0.03, 0.06] & 1.000\\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,411 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+% ---- Submission metadata: edit these lines only ----------------------------
+\newcommand{\VideoURL}{\url{https://youtu.be/FINAL-VIDEO-LINK}}
+\newcommand{\RepoURL}{\url{https://github.com/mrayenesay/leukemia-all-aml-ml}}
+% ---------------------------------------------------------------------------
+
+\input{generated/numbers.tex}
+% B2 numbers appear once the TabPFN runs have written their result files
+\providecommand{\GTabPFNBA}{--}\providecommand{\GTabPFNAUC}{--}\providecommand{\GTabPFNTestBA}{--}
+\providecommand{\ATabPFNBA}{--}\providecommand{\MTabPFNBA}{--}
+\providecommand{\TransferTabPFNAG}{--}\providecommand{\TransferTabPFNAM}{--}
+\graphicspath{{../results/figures/}}
+\newcommand{\figref}[1]{Fig.~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+\newcommand{\RQ}[1]{\textbf{RQ#1}}
+
+\begin{document}
+\bstctlcite{IEEEexample:BSTcontrol}
+
+\title{Leakage-Free Benchmarking and Cross-Cohort Transfer of ALL vs.\ AML Classifiers on Three Gene-Expression Cohorts}
+
+\author{\IEEEauthorblockN{Enes AY}
+\IEEEauthorblockA{Artificial Intelligence Programme, Graduate School of Natural and Applied Sciences\\
+Eski\c{s}ehir Osmangazi University, Eski\c{s}ehir, T\"urkiye}
+\thanks{Video: \VideoURL. Code, results and logs: \RepoURL.}}
+
+\maketitle
+
+\begin{abstract}
+Published accuracies near 100\% on the Golub leukemia data often rest on validation designs that
+leak information, and the resulting models are rarely tested on other cohorts. We compare a
+decision tree, elastic-net logistic regression (EN-LR), a support vector machine (SVM) and a
+random forest (RF), plus a multilayer perceptron, an autoencoder and the TabPFN foundation model,
+for ALL vs.\ AML classification on three cohorts: Golub (72 samples), MILE (1,292, Affymetrix
+U133~Plus~2.0) and Andersson (121, two-colour cDNA). Every data-dependent step sits inside a
+$5\times5$ nested cross-validation, and the protocol was frozen on 38 Golub samples before the
+other 34 were opened. On label permutations this protocol stays at chance (balanced accuracy
+\LeakPermProper{}), whereas selecting genes outside the loop gives \LeakPermSel{}. On all 72 Golub
+samples EN-LR, SVM and RF reach balanced accuracy 0.96--0.97 with no significant difference;
+within MILE and Andersson the linear models reach 0.98. Across cohorts, applying a trained model
+unchanged predicts a single class in five of six directions although the ranking survives (AUC up
+to 1.00); per-cohort standardisation restores 0.91--1.00 between Golub and MILE, but from
+Andersson it fails through the source's class mix. The leading genes (CD33, CST3, ZYX) agree with
+the original study.
+\end{abstract}
+
+\begin{IEEEkeywords}
+leukemia, gene expression, nested cross-validation, data leakage, cross-platform transfer, TabPFN
+\end{IEEEkeywords}
+
+% ===========================================================================
+\section{Introduction}
+% ===========================================================================
+Acute lymphoblastic (ALL) and acute myeloid leukemia (AML) present alike but need different
+induction therapy, so a wrong lineage call directly affects treatment. Gene-expression profiling
+was proposed as a single assay that reproduces the morphological and immunophenotypic
+labels~\cite{golub1999,haferlach2010}. The Golub data set (72 patients, 7,129 probes) became the
+standard benchmark for this task, and many recent studies report accuracies of 97--100\% on
+it~\cite{xie2022,rezaee2022,awotunde2022,selvaraj2024}. With $p\gg n$, however, choosing genes or
+hyper-parameters on the samples used for evaluation inflates such numbers~\cite{ambroise2002,
+varma2006,kapoor2023}, and a model that is accurate within one cohort may fail on another
+platform~\cite{warnatherresthal2020,zheng2026}.
+
+We ask four questions. \RQ{1}: under a leakage-free nested cross-validation (CV), do linear models,
+kernel SVMs and tree ensembles differ? \RQ{2}: is the single 38/34 split of the original study
+consistent with nested CV, and how much do the usual shortcuts inflate the estimate? \RQ{3}: does
+a model trained on one cohort keep both its ranking (AUC) and its decision threshold (balanced
+accuracy) on another cohort and platform? \RQ{4}: do a neural network, an autoencoder and a
+pretrained tabular foundation model beat the best classical model under the same protocol?
+
+\textbf{Contributions.} (1) One pre-specified nested protocol, frozen on 38 Golub samples before
+the remaining 34 were opened, applied unchanged to three cohorts and seven methods, with corrected
+interval estimates and Holm-adjusted tests. (2) A permutation experiment that measures how much
+gene selection and tuning outside the CV inflate balanced accuracy on labels without signal.
+(3) A six-direction transfer study across two Affymetrix generations and a cDNA platform, which
+separates the loss of ranking from the loss of the threshold and isolates the effect of the
+source cohort's class mix. (4) Gene-level interpretation checked against the original study, and
+a fully scripted, logged code base.
+
+% ===========================================================================
+\section{Related Work}\label{sec:lit}
+% ===========================================================================
+\textbf{Classifiers and gene selection.} SVMs~\cite{furey2000}, SVM-RFE~\cite{guyon2002},
+diagonal discriminant analysis~\cite{dudoit2002}, shrunken centroids~\cite{tibshirani2002},
+the elastic net~\cite{zou2005} and random forests~\cite{breiman2001,diazuriarte2006} were all
+applied to Golub-type data, and simple methods rivalled complex ones~\cite{dudoit2002}. Recent
+reviews find hybrid feature selection the most frequent research direction~\cite{alhenawi2022,
+alharbi2023}. Recent leukemia classifiers use RNA-seq~\cite{mulet2025,beder2023,cui2026}.
+
+\textbf{Leakage and validation.} Selecting genes on all samples before CV gives optimistic
+errors~\cite{ambroise2002}; nested CV is almost unbiased~\cite{varma2006}. Leakage affected at least
+294 papers in 17 fields~\cite{kapoor2023}, dependencies in biological data make it hard to
+notice~\cite{whalen2022,bernett2024}, and selection before CV inflated AUC by up to 0.15 in
+radiomics~\cite{demircioglu2021}. CV estimates the error of models trained on other samples, and
+naive intervals are too narrow~\cite{bates2024}; resampled $t$-tests need the correction
+of~\cite{nadeau2003}.
+
+\textbf{Transfer and calibration.} Batch effects can dominate expression data~\cite{leek2010,
+johnson2007}. AML was separated from all other samples in 12,029 transcriptomes, but raw transfer
+from microarray to RNA-seq failed until genes were rank-transformed~\cite{warnatherresthal2020}.
+In sepsis a transferred classifier kept AUROC 0.999 at a balanced accuracy of 0.50~\cite{zheng2026}.
+Calibration is more heterogeneous across settings than discrimination~\cite{vancalster2023}, external
+validation needs more than one measure~\cite{riley2024part2}, and TRIPOD+AI asks how a decision
+threshold was set~\cite{collins2024tripod}.
+
+\textbf{Tabular deep learning.} Tree ensembles beat deep networks on medium-sized, low-dimensional
+tables~\cite{grinsztajn2022}, and TabPFN, a transformer pretrained on synthetic tasks, outperformed
+tuned ensembles on data sets of up to 10,000 samples and 500 features~\cite{hollmann2025}.
+
+\textbf{Gap.} \tabref{tab:lit} shows that the recent Golub results come from protocols that
+select genes before the CV loop or use random hold-outs, and none reports an interval. In the
+Golub-based papers we read, no model is transferred to an independent leukemia cohort, and we found
+no ALL/AML study that reports AUC and threshold performance under transfer side by side.
+
+\begin{table}[!t]
+\caption{Recent Golub results and earlier validated work. Leakage risk is our reading of the reported protocol order.}
+\label{tab:lit}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{0.9cm}p{2.1cm}p{1.55cm}p{1.35cm}p{1.75cm}@{}}
+\toprule
+Ref. & Method & Validation & Result & Leakage risk\\
+\midrule
+\cite{golub1999} 1999 & 50-gene weighted vote & fixed 38/34 & 29/34 called, all correct & low\\
+\cite{ambroise2002} 2002 & SVM-RFE & external 10-fold & about 5\% error & (studies bias)\\
+\cite{xie2022} 2022 & GNN ranking + SVM & 10-fold CV & acc.\ 0.971 & likely high\\
+\cite{rezaee2022} 2022 & wrapper + stacked DNN & $k$-fold CV & acc.\ 99.6\% & unclear\\
+\cite{awotunde2022} 2022 & PSO + CNN & random 70/30 & acc.\ 99.9\% & high (no CV)\\
+\cite{selvaraj2024} 2024 & RF ranking + super learner & 10-fold + 20\% test & acc.\ 0.98 & high\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Data Sets}\label{sec:data}
+% ===========================================================================
+\textbf{Golub (main).} Golub et al.~\cite{golub1999}, Affymetrix Hu6800 (GPL80), 7,129 probe sets
+in MAS~4 average-difference units, 47 ALL and 25 AML (mostly children). The reference split has 38
+training samples (27/11) and 34 independent samples (20/14), partly from peripheral blood and other
+centres. The 34 samples were locked until the protocol was frozen.
+
+\textbf{MILE.} Microarray Innovations in Leukemia stage~I, GSE13159~\cite{kohlmann2008,haferlach2010}:
+2,096 samples in 18 classes from 11 laboratories on HG-U133 Plus 2.0 (GPL570, 54,675 probe sets).
+We keep the 14 ALL and AML classes as a binary label (750 ALL, 542 AML) and drop CLL, CML, MDS and
+non-leukemic samples.
+
+\textbf{Andersson.} 121 consecutive childhood leukemias, GSE7186~\cite{andersson2007}: 87 B-lineage
+ALL, 11 T-ALL, 23 AML (six normal marrows excluded), on a 27K two-colour cDNA array (GPL4861, 21,370
+reporters) as $\log_2$ ratios to a common reference, 7.2\% missing values.
+
+\begin{table}[!t]
+\caption{The three cohorts. Genes: HGNC symbols after collapsing probes.}
+\label{tab:data}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Golub & MILE & Andersson \\
+\midrule
+Platform & GPL80 (Hu6800) & GPL570 (U133+2) & GPL4861 (27K)\\
+Technology & 1-colour oligo & 1-colour oligo & 2-colour cDNA\\
+Population & mostly paediatric & multicentre & paediatric\\
+Samples (ALL/AML) & 72 (47 / 25) & 1,292 (750 / 542) & 121 (98 / 23)\\
+Features & 7,129 & 54,675 & 21,370\\
+Missing values & 0\% & 0.08\% & 7.2\%\\
+Genes & 5,268 & 20,848 & 9,677\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Harmonisation and exploratory findings.} For transfer, probes were mapped to gene symbols
+with the GEO platform annotations, ambiguous probes were dropped and the probe with the highest mean
+was kept per gene, leaving 3,469 genes common to all three cohorts. In our exploratory analysis 29\% of the Golub values were negative (hence clipping and $\log_2$),
+PC1 alone separated the classes in every cohort (AUC 0.98--1.00), and cohort identity dominated the
+pooled variance until each cohort was standardised. All data are public; GEO places no restrictions on their use.
+
+% ===========================================================================
+\section{Methods}\label{sec:methods}
+% ===========================================================================
+\begin{figure}[!t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, node distance=1.1mm,
+  box/.style={draw, rounded corners=1pt, align=center, inner sep=2pt, minimum height=5.2mm},
+  >={Stealth[length=1.6mm]}]
+\node[box] (raw) {expression\\matrix};
+\node[box, right=of raw] (coh) {cohort step\\{\tiny clip, FC filter, $\log_2$}\\{\tiny or top-5000 var.}};
+\node[box, right=of coh] (imp) {median\\impute};
+\node[box, right=of imp] (z) {z-score};
+\node[box, right=of z] (sel) {SelectKBest$(k)$\\{\tiny or AE code}};
+\node[box, right=of sel] (clf) {classifier};
+\draw[->] (raw) -- (coh); \draw[->] (coh) -- (imp); \draw[->] (imp) -- (z);
+\draw[->] (z) -- (sel); \draw[->] (sel) -- (clf);
+\begin{scope}[on background layer]
+\node[draw, dashed, fill=blue!4, inner sep=2pt, fit=(coh)(clf), label={[font=\tiny]above:fitted on the training part of each fold only (one scikit-learn Pipeline)}] (pipe) {};
+\end{scope}
+\node[box, below=7mm of imp, xshift=6mm, text width=7.6cm] (cv) {outer: stratified 5-fold $\times$ 5 seeds (test folds never seen in tuning)\\
+inner: stratified 5-fold grid or random search over $k$ and hyper-parameters, scored by balanced accuracy};
+\draw[->] (pipe.south -| cv.north) -- (cv.north);
+\end{tikzpicture}}
+\caption{The pipeline and the nested CV. Every data-dependent step, including gene filtering
+and selection, is refitted inside each training fold.}
+\label{fig:pipeline}
+\end{figure}
+
+\textbf{Pipeline.} \figref{fig:pipeline} shows the pipeline. For Golub, values are clipped to
+$[20,16000]$, genes with a max/min fold change below 5 or a range below 500 on the training fold are
+dropped~\cite{dudoit2002}, and the rest are $\log_2$-transformed. MILE and Andersson are already on a
+log scale; there the 5,000 most variable features of the training fold are kept, for cost. Missing
+values are imputed with the training-fold median (a 5-nearest-neighbour imputer was no better on
+Andersson). Genes are z-scored, and SelectKBest with the ANOVA $F$ score keeps $k$ genes.
+
+\textbf{Methods.} Decision tree (DT), EN-LR~\cite{zou2005}, SVM with linear or RBF kernel, and
+RF~\cite{breiman2001}, all with balanced class weights. Bonus B1: an MLP trained with balanced
+sample weights (Adam, at most 2,000 epochs, no early stopping, since the training folds are too
+small for a validation split) and an autoencoder (input--256--$d$--256--input, MSE,
+300 full-batch epochs, fitted without labels) whose code feeds an L2 logistic regression. Bonus B2:
+TabPFN v2~\cite{hollmann2025} with its published weights, no fine-tuning, balanced probabilities; it
+accepts at most 500 features, so only $k$ is searched. \tabref{tab:space} lists the search spaces.
+
+\input{generated/tab_space.tex}
+
+\textbf{Validation.} Outer stratified 5-fold CV repeated with five seeds (25 test folds); the inner
+5-fold search chooses $k$ and the hyper-parameters by balanced accuracy, and ties go to the more
+regularised candidate. MILE uses one outer repetition because of its size (about 258 test samples per
+fold). Golub was evaluated twice, as registered: tuned on the 38 and tested once on the 34 (split),
+and nested CV on all 72. AML is the positive class. We report accuracy, balanced accuracy (BA,
+primary), precision, recall, specificity, F1 and ROC-AUC, with the corrected resampled $t$
+interval~\cite{nadeau2003} (test/train ratio 0.25) and pairwise corrected $t$-tests with Holm
+adjustment.
+
+\textbf{Frozen protocol.} All grids, the $k$ range and the preprocessing were fixed on the 38 Golub
+training samples and committed before the 34 were opened (\texttt{final/PROTOCOL.md}); the code logs
+every read of the locked samples. On the 38, grid, random and TPE search lay within 0.03 BA of each other; the $k$, $C$ and
+$\ell_1$-ratio grids were widened once because the searches chose their edges (supplement).
+
+\textbf{Leakage experiment.} On the 38 samples, 200 label permutations were run under four
+protocols: nested (proper), gene selection on all samples before CV, tuning on the outer test folds,
+and both.
+
+\textbf{Transfer.} Each method is tuned by the inner search on a whole source cohort and applied
+once to a target, at its default threshold, for all six directions, on the 3,469 common genes in
+three representations: \emph{fixed} (source statistics only), \emph{cohort z-score} (each cohort
+standardised with its own gene means and SDs; label-free but transductive) and \emph{rank}
+(within-sample percentile). CIs come from 2,000 bootstrap resamples of the target. To isolate the
+class-mix effect, the model is also applied to random target subsets with AML share
+$\pi\in\{0.1,\dots,0.6\}$ (200 subsets per $\pi$; 20 for TabPFN), recomputing the z-score on each
+subset.
+
+\textbf{Software and hardware.} Python 3.10, scikit-learn 1.7~\cite{pedregosa2011}, PyTorch 2.9 for the
+autoencoder, \texttt{tabpfn} 10.4.0; one desktop CPU, no GPU. Seeds are fixed throughout, and a single
+command reproduces each table and figure.
+
+% ===========================================================================
+\section{Results}\label{sec:results}
+% ===========================================================================
+\input{generated/tab_golub.tex}
+
+\textbf{Leakage (RQ2).} On permuted labels the nested protocol stays at chance (mean BA
+\LeakPermProper{}), as it should (\figref{fig:leak}). Selecting genes on all 38 samples before the CV
+raises it to \LeakPermSel{}, tuning on the test folds to \LeakPermTune{}, and both to
+\LeakPermBoth{}, on labels that carry no signal at all. On real labels they look harmless (0.94 vs.\ 0.96--1.00).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_leakage_dev38.pdf}
+\caption{Balanced accuracy on \LeakNPerm{} label permutations (bars) and on the real labels
+(black line) for the proper nested protocol and three shortcuts (Golub, 38 samples, linear SVM).}
+\label{fig:leak}
+\end{figure}
+
+\textbf{Golub (RQ1, RQ2).} On all 72 samples EN-LR, SVM and RF reach BA \GENLRBA{}--\GRFBA{} and
+AUC $\geq 0.995$ (\tabref{tab:golub}); none of their pairwise differences is significant (Holm
+$p=1$), and DT is about 0.09 lower (Holm $p\approx0.15$). On the fixed split, EN-LR and SVM miss one
+of the 34 test samples (BA \GENLRTestBA{}), RF two and DT three; every split estimate lies inside
+the nested-CV interval. Sample~66, an AML case, is missed by all four main methods. In the ROC and PR curves (\figref{fig:roc}) only DT ranks visibly worse.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_roc_pr.pdf}
+\caption{(a) ROC and (b) precision--recall curves of the pooled out-of-fold predictions, averaged
+over the five outer seeds (MILE: one seed). Dotted: chance and AML prevalence.}
+\label{fig:roc}
+\end{figure*}
+
+\input{generated/tab_cohorts.tex}
+
+\textbf{Within MILE and Andersson.} The linear models reach BA 0.98 in both cohorts
+(\tabref{tab:cohorts}); DT is worse than EN-LR and SVM on Andersson (Holm $p=0.003$ and 0.02), and
+no other pair differs. MILE errors concentrate in mature B-ALL with t(8;14), T-ALL and normal-karyotype AML.
+
+\textbf{Bonus models (RQ4).} No bonus model differs from EN-LR or SVM in any cohort (Holm $p=1$ on
+Golub). TabPFN reaches BA \GTabPFNBA{} (AUC \GTabPFNAUC{}) on Golub, \ATabPFNBA{} on Andersson and
+\MTabPFNBA{} on MILE. On the 34 locked samples the MLP classifies all correctly, including sample~66,
+TabPFN misses only sample~66 (AUC 1.000), and the autoencoder misses four AML samples at a good
+ranking (AUC 0.971); one sample is not evidence of superiority. The loss curves (supplement) show that
+on Golub and Andersson the autoencoder reconstructs its training samples almost perfectly but not
+unseen ones (validation MSE near 1); only on MILE do both losses fall together. The cost differs by an
+order of magnitude: about 10~s per inner search for the SVM, 40--95~s for the networks and TabPFN.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_transfer.pdf}
+\caption{Transfer between cohorts: (a) balanced accuracy and (b) ROC-AUC on the whole target for
+each source $\rightarrow$ target direction, representation and method, at the default threshold.}
+\label{fig:transfer}
+\end{figure*}
+
+\textbf{Transfer (RQ3).} Applied unchanged, every model predicts a single class in
+\TransferFixedCollapsed{} of 6 directions (BA 0.50, \figref{fig:transfer}). For EN-LR and SVM the
+ranking survives (AUC up to \TransferFixedLinAUCmax{}): the loss is in the threshold. The tree models
+lose the ranking as well, because their split points are absolute values the target never reaches.
+Per-cohort z-scoring rescues every direction between Golub and MILE (BA
+\TransferZGMmin{}--\TransferZGMmax{} for EN-LR, SVM, RF) and MILE $\rightarrow$ Andersson, but from
+Andersson the linear models and RF reach only 0.56--0.78 at AUC 0.97--0.99. The rank representation
+helps RF but not the SVM, and fails from Andersson, whose log ratios to a reference order genes
+differently within a sample. Where transfer works, T-ALL is called AML two to five times more often
+than B-lineage ALL.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_prevalence_enlr.pdf}
+\caption{EN-LR on target subsets with AML share $\pi$ (median and 90\% band over 200 subsets):
+(a) balanced accuracy and (b) share of samples called AML. Under the cohort z-score the model
+inherits the source's class mix (vertical line).}
+\label{fig:prev}
+\end{figure*}
+
+\textbf{Why transfer from Andersson fails.} Balanced accuracy is independent of prevalence for a
+fixed scoring rule, and indeed the fixed and rank curves are flat in $\pi$ (\figref{fig:prev}).
+Under the z-score they are not: from Andersson, whose AML share is 0.19, EN-LR falls from 0.90 at
+$\pi=0.1$ to 0.51 at $\pi=0.6$, and the share it calls AML stays at 0.02--0.25 whatever the target
+holds. Standardising each cohort with its own statistics carries the source's class mix into the
+target, so the failure is mostly class mix, not platform. One exception: the MLP trained on the same
+121 samples transfers to Golub and MILE with BA \TransferMLPAG{} and \TransferMLPAM{} ($+0.16$ to
+$+0.33$ over EN-LR and SVM, Holm $p<0.001$) at no higher AUC; TabPFN reaches \TransferTabPFNAG{} and
+\TransferTabPFNAM{}. We report this as an observation from one search per source, not as an
+explanation.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig_genes.pdf}
+\caption{The 12 genes with the largest mean EN-LR coefficient over the 25 outer folds.
+$*$: in the top 50 of at least two cohorts; $\dagger$: named as AML-high by Golub et
+al.~\cite{golub1999}.}
+\label{fig:genes}
+\end{figure*}
+
+\textbf{Interpretability.} Refitting EN-LR in each outer fold with its chosen settings,
+the genes with the largest mean coefficients on Golub are CD33, CST3, CTSD and MGST1 (AML) and TCF3
+and CCND3 (ALL) (\figref{fig:genes}). CST3, ZYX and CD33, highlighted as AML-high by Golub et
+al.~\cite{golub1999}, rank 1--8; CD33 is the standard myeloid surface marker. CST3, CD33, MGST1, KIT,
+APLP2, CD79A, LEF1 and PNKD are in the top 50 of at least two cohorts. MILE's model leans on other genes (MPL, DLK1, SHISA2).
+
+% ===========================================================================
+\section{Discussion}\label{sec:disc}
+% ===========================================================================
+Under a leakage-free protocol, ALL vs.\ AML on Golub is easy but not perfect: the linear models
+reach BA 0.96--0.97 with intervals reaching down to 0.92, a few points below the 97--100\% reported
+by studies that select genes before the CV~\cite{xie2022,selvaraj2024}. The permutation experiment
+shows why those numbers cannot be read as performance: the same shortcuts reach BA 0.79--0.84 on
+labels with no signal. No method separates from the others, in line with~\cite{dudoit2002}; the deep and foundation
+models add cost, not accuracy.
+
+Transfer is the harder problem. A high AUC on a new cohort does not mean a usable model, as reported
+for sepsis~\cite{zheng2026}: the fixed models rank perfectly and call every sample the same class.
+Per-cohort standardisation fixes the threshold only when source and target have similar class
+mixes, which a new hospital cannot know in advance. Reporting AUC alone would have hidden both failures.
+
+\textbf{Limitations.} Golub's 34 test samples were opened once for the main methods; the bonus
+models were run on them afterwards under the same frozen protocol, so their split results are not
+fully blind. MILE uses one outer repetition. Golub and Andersson are mostly paediatric, and the
+locked external sets planned in the interim phase (MILE stage~II, TARGET RNA-seq) were not
+used. Interpretation rests on one linear model.
+
+% ===========================================================================
+\section{Conclusion}\label{sec:concl}
+% ===========================================================================
+With every data-dependent step inside a nested CV, four classical and three bonus methods classify
+ALL vs.\ AML equally well within each of three cohorts (BA 0.96--0.99), and the genes they use agree
+with the original study. Across cohorts the ranking transfers but the threshold does not, and
+per-cohort standardisation repairs it only when the class mixes match. Future work: a locked
+external test on MILE stage~II and RNA-seq cohorts, threshold recalibration with few labelled target
+samples, and an explanation of the MLP's robustness to the class mix.
+
+\section*{Acknowledgment}
+\small Generative AI (Anthropic Claude) was used as a coding assistant for scripts and figures, to
+search and check the literature against the source texts, and to edit the English text. The study
+design, the decisions recorded in the protocol and the interpretation are the author's, who checked
+every number against the result files and takes full responsibility for the content. The full
+declaration and log are in the supplementary material.
+
+\bibliographystyle{IEEEtran}
+\bibliography{IEEEctl,references}
+
+\end{document}

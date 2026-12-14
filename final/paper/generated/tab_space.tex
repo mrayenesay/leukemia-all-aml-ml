@@ -1,0 +1,19 @@
+\begin{table}[!t]
+\caption{Inner-loop search spaces (frozen before the locked data were opened). Every method except the autoencoder also tunes the number of genes $k$ kept by SelectKBest: 10, 20, 50, 100, 200, 500, 1000, 2000, all (TabPFN: 50--500).}
+\label{tab:space}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llp{3.6cm}l@{}}
+\toprule
+Method & Parameters & Values & Search\\
+\midrule
+DT & max depth; min leaf & \{1,2,3,none\}; \{1,2,4\} & grid\\
+EN-LR & $C$; $\ell_1$ ratio & $10^{-3}$--$10^{2}$ (6, log); \{0,.1,.5,.9,1\} & grid\\
+SVM & kernel; $C$; $\gamma$ & lin., RBF; $10^{-5}$--$10^{3}$ (9); $10^{-5}$--$10^{-1}$ (5) & grid\\
+RF & trees; max feat.; min leaf & \{300,1000\}; \{$\sqrt{p}$,.1,.3\}; \{1,2,4\} & random (20)\\
+MLP & hidden; $\alpha$ (L2) & (64), (256), (256,64); $10^{-4}$, $10^{-2}$, 1, 10 & random (20)\\
+AE + LR & code size; $C$ & \{8, 32\}; \{0.01, 1, 100\} & grid\\
+TabPFN & -- & pretrained v2 weights, no tuning & grid on $k$\\
+\bottomrule
+\end{tabular}
+\end{table}

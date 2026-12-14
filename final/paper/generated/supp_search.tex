@@ -1,0 +1,23 @@
+\begin{table}[!htbp]
+\caption{Search strategies on Golub dev38 (interim grids, $5\times5$ nested CV). Optimism: inner minus outer balanced accuracy. Time: mean seconds per outer fold.}
+\label{tab:s-search}
+\centering\footnotesize
+\begin{tabular}{@{}llccccr@{}}
+\toprule
+Method & Search & BA [95\% CI] & AUC & Inner BA & Optimism & s/fold\\
+\midrule
+DT & grid & 0.858 [0.69, 1.00] & 0.858 & 0.895 & +0.037 & 1\\
+DT & random & 0.837 [0.65, 1.00] & 0.837 & 0.926 & +0.088 & 1\\
+DT & tpe & 0.863 [0.70, 1.00] & 0.863 & 0.928 & +0.065 & 5\\
+EN-LR & grid & 0.933 [0.81, 1.00] & 0.989 & 0.986 & +0.053 & 10\\
+EN-LR & random & 0.929 [0.81, 1.00] & 0.986 & 0.976 & +0.047 & 2\\
+EN-LR & tpe & 0.925 [0.82, 1.00] & 0.986 & 0.978 & +0.053 & 9\\
+SVM & grid & 0.943 [0.83, 1.00] & 0.996 & 0.988 & +0.045 & 4\\
+SVM & random & 0.960 [0.86, 1.00] & 0.993 & 0.982 & +0.022 & 1\\
+SVM & tpe & 0.946 [0.84, 1.00] & 0.993 & 0.983 & +0.037 & 5\\
+RF & grid & 0.899 [0.76, 1.00] & 0.985 & 0.955 & +0.056 & 52\\
+RF & random & 0.917 [0.78, 1.00] & 0.994 & 0.957 & +0.041 & 15\\
+RF & tpe & 0.910 [0.77, 1.00] & 0.992 & 0.953 & +0.043 & 26\\
+\bottomrule
+\end{tabular}
+\end{table}

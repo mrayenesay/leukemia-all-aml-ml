@@ -1,0 +1,31 @@
+\begin{table}[!htbp]
+\caption{Bonus models against EN-LR and SVM on the shared outer folds: difference in balanced accuracy, corrected resampled $t$, and Holm-adjusted $p$ (over the bonus comparisons of each cohort).}
+\label{tab:s-bonus}
+\centering\footnotesize
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Cohort & Comparison & $\Delta$BA & $t$ & $p$ & $p_\mathrm{Holm}$\\
+\midrule
+Golub dev38 & MLP vs.\ EN-LR & +0.005 & 0.10 & 0.920 & 1.000\\
+Golub dev38 & MLP vs.\ SVM & -0.011 & -0.23 & 0.818 & 1.000\\
+Golub dev38 & AE+LR vs.\ EN-LR & +0.003 & 0.04 & 0.969 & 1.000\\
+Golub dev38 & AE+LR vs.\ SVM & -0.013 & -0.18 & 0.861 & 1.000\\
+Golub dev38 & TabPFN vs.\ EN-LR & +0.003 & 0.11 & 0.916 & 1.000\\
+Golub dev38 & TabPFN vs.\ SVM & -0.013 & -0.26 & 0.794 & 1.000\\
+Golub all72 & MLP vs.\ EN-LR & +0.000 & 0.01 & 0.990 & 1.000\\
+Golub all72 & MLP vs.\ SVM & -0.006 & -0.42 & 0.679 & 1.000\\
+Golub all72 & AE+LR vs.\ EN-LR & -0.008 & -0.34 & 0.737 & 1.000\\
+Golub all72 & AE+LR vs.\ SVM & -0.014 & -0.68 & 0.502 & 1.000\\
+Golub all72 & TabPFN vs.\ EN-LR & -0.008 & -0.79 & 0.436 & 1.000\\
+Golub all72 & TabPFN vs.\ SVM & -0.015 & -1.13 & 0.269 & 1.000\\
+Andersson & MLP vs.\ EN-LR & +0.001 & 0.04 & 0.972 & 1.000\\
+Andersson & MLP vs.\ SVM & +0.006 & 0.26 & 0.797 & 1.000\\
+Andersson & AE+LR vs.\ EN-LR & -0.005 & -0.28 & 0.783 & 1.000\\
+Andersson & AE+LR vs.\ SVM & -0.000 & -0.00 & 0.996 & 1.000\\
+MILE & MLP vs.\ EN-LR & +0.001 & 0.18 & 0.865 & 1.000\\
+MILE & MLP vs.\ SVM & +0.001 & 0.27 & 0.802 & 1.000\\
+MILE & AE+LR vs.\ EN-LR & -0.005 & -1.61 & 0.183 & 0.732\\
+MILE & AE+LR vs.\ SVM & -0.004 & -1.18 & 0.305 & 0.914\\
+\bottomrule
+\end{tabular}
+\end{table}
